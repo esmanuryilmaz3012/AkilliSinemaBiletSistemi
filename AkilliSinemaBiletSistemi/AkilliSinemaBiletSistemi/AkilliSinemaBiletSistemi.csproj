@@ -8,4 +8,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
 
+  <ItemGroup>
+    <PackageReference Include="DevExpress.Win.Grid" Version="26.1.7" />
+  </ItemGroup>
+
 </Project>
