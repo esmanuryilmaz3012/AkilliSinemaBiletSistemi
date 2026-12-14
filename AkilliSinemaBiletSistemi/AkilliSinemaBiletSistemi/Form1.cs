@@ -1,8 +1,8 @@
 namespace AkilliSinemaBiletSistemi
 {
-    public partial class Form1 : Form
+    public partial class AkilliSinemaBiletSistemi : Form
     {
-        public Form1()
+        public AkilliSinemaBiletSistemi()
         {
             InitializeComponent();
         }
