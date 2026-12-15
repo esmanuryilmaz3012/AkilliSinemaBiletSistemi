@@ -1,4 +1,5 @@
 using Microsoft.Data.SqlClient;
+using System;
 
 namespace AkilliSinemaBiletSistemi
 {
@@ -11,20 +12,14 @@ namespace AkilliSinemaBiletSistemi
 
         private void AkilliSinemaBiletSistemi_Load(object sender, EventArgs e)
         {
-        
             try
             {
-                using var baglanti = Veritabani.Baglanti.Olustur();
-                baglanti.Open();
-
-                using var komut = new SqlCommand("SELECT COUNT(*) FROM Filmler", baglanti);
-                int filmSayisi = (int)komut.ExecuteScalar();
-
-                MessageBox.Show($"Bağlantı başarılı. Film sayısı: {filmSayisi}");
+                var repo = new Veritabani.FilmRepository();
+                gridControl1.DataSource = repo.Listele();
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Veritabanı hatası: " + ex.Message);
+                MessageBox.Show("Veriler yüklenemedi: " + ex.Message);
             }
         }
     }

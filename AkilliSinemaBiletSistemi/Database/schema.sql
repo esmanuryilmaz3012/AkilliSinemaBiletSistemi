@@ -41,3 +41,4 @@ CREATE TABLE Biletler (
     SatisZamani  DATETIME2    NOT NULL DEFAULT SYSDATETIME(),
     CONSTRAINT UQ_SeansKoltuk UNIQUE (SeansId, KoltukId)
 );
+
