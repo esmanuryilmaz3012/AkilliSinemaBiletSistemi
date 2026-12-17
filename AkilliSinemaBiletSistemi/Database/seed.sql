@@ -13,16 +13,28 @@ INSERT INTO Sinemalar (SehirId, Ad, Adres) VALUES
 (3, 'Merkez Sinema',  'Kızılay, Ankara'),
 (3, 'Park Sinema',    'Çankaya, Ankara');
 
-INSERT INTO Salonlar (SinemaId, Ad) 
-SELECT SinemaId, v.Ad
-FROM Sinemalar
+INSERT INTO Salonlar (SinemaId, Ad, SatirSayisi, KoltukSayisi)
+SELECT si.SinemaId, v.Ad, d.SatirSayisi, d.KoltukSayisi
+FROM Sinemalar si
+JOIN (VALUES (1, 4, 12), (2, 5, 10), (3, 6, 8))
+     AS d(SehirId, SatirSayisi, KoltukSayisi) ON d.SehirId = si.SehirId
 CROSS JOIN (VALUES ('Salon 1'), ('Salon 2')) AS v(Ad);
 
+;WITH Koltuk AS (
+    SELECT s.SalonId, 1 AS SatirNo, 1 AS Numara, s.SatirSayisi, s.KoltukSayisi
+    FROM Salonlar s
+    UNION ALL
+    SELECT SalonId,
+           CASE WHEN Numara = KoltukSayisi THEN SatirNo + 1 ELSE SatirNo END,
+           CASE WHEN Numara = KoltukSayisi THEN 1 ELSE Numara + 1 END,
+           SatirSayisi, KoltukSayisi
+    FROM Koltuk
+    WHERE SatirNo < SatirSayisi OR Numara < KoltukSayisi
+)
 INSERT INTO Koltuklar (SalonId, Satir, Numara)
-SELECT s.SalonId, sat.Satir, n.Numara
-FROM Salonlar s
-CROSS JOIN (VALUES ('A'), ('B'), ('C'), ('D'), ('E')) AS sat(Satir)
-CROSS JOIN (VALUES (1), (2), (3), (4), (5), (6), (7), (8), (9), (10)) AS n(Numara);
+SELECT SalonId, CHAR(64 + SatirNo), Numara
+FROM Koltuk
+OPTION (MAXRECURSION 1000);
 
 INSERT INTO Filmler (Ad, Tur, SureDakika) VALUES
 ('Yıldızlar Arası',  'Bilim Kurgu', 169),

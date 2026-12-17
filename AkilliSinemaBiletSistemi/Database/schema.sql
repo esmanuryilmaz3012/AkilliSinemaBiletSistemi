@@ -13,11 +13,12 @@ CREATE TABLE Sinemalar (
     Adres    NVARCHAR(250) NOT NULL,
     CONSTRAINT UQ_Sinema UNIQUE (SehirId, Ad)
 );
-
 CREATE TABLE Salonlar (
-    SalonId  INT IDENTITY(1,1) PRIMARY KEY,
-    SinemaId INT          NOT NULL REFERENCES Sinemalar(SinemaId),
-    Ad       NVARCHAR(50) NOT NULL,
+    SalonId      INT IDENTITY(1,1) PRIMARY KEY,
+    SinemaId     INT          NOT NULL REFERENCES Sinemalar(SinemaId),
+    Ad           NVARCHAR(50) NOT NULL,
+    SatirSayisi  INT          NOT NULL CHECK (SatirSayisi BETWEEN 1 AND 26),
+    KoltukSayisi INT          NOT NULL CHECK (KoltukSayisi BETWEEN 1 AND 30),
     CONSTRAINT UQ_Salon UNIQUE (SinemaId, Ad)
 );
 
