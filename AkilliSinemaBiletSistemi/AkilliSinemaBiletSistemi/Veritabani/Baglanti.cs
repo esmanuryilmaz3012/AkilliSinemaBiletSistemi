@@ -10,13 +10,11 @@ namespace AkilliSinemaBiletSistemi.Veritabani
             .AddUserSecrets(Assembly.GetExecutingAssembly())
             .Build();
 
-        public static SqlConnection Olustur()
+        public static string DizeAl()
         {
-            string dize = Yapilandirma.GetConnectionString("SinemaDb")
+            return Yapilandirma.GetConnectionString("SinemaDb")
                 ?? throw new InvalidOperationException(
                     "SinemaDb bağlantı dizesi User Secrets içinde bulunamadı.");
-
-            return new SqlConnection(dize);
         }
     }
 }

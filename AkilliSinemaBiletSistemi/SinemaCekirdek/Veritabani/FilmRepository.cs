@@ -1,17 +1,23 @@
-﻿using System;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using Microsoft.Data.SqlClient;
-using AkilliSinemaBiletSistemi.Modeller;
+using SinemaCekirdek.Modeller;
 
-namespace AkilliSinemaBiletSistemi.Veritabani
+namespace SinemaCekirdek.Veritabani
 {
     public class FilmRepository
     {
+        private readonly SinemaVeritabani _veritabani;
+
+        public FilmRepository(SinemaVeritabani veritabani)
+        {
+            _veritabani = veritabani;
+        }
+
         public List<Film> Listele()
         {
             var liste = new List<Film>();
 
-            using var baglanti = Baglanti.Olustur();
+            using var baglanti = _veritabani.BaglantiOlustur();
             baglanti.Open();
 
             using var komut = new SqlCommand(
@@ -34,7 +40,7 @@ namespace AkilliSinemaBiletSistemi.Veritabani
 
         public void Ekle(Film film)
         {
-            using var baglanti = Baglanti.Olustur();
+            using var baglanti = _veritabani.BaglantiOlustur();
             baglanti.Open();
 
             using var komut = new SqlCommand(

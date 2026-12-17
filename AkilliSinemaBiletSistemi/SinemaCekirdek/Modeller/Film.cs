@@ -1,4 +1,4 @@
-﻿namespace AkilliSinemaBiletSistemi.Modeller
+﻿namespace SinemaCekirdek.Modeller
 {
     public class Film
     {

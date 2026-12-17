@@ -14,7 +14,10 @@ namespace AkilliSinemaBiletSistemi
         {
             try
             {
-                var repo = new Veritabani.FilmRepository();
+                var veritabani = new SinemaCekirdek.Veritabani.SinemaVeritabani(
+                    Veritabani.Baglanti.DizeAl());
+                var repo = new SinemaCekirdek.Veritabani.FilmRepository(veritabani);
+
                 gridControl1.DataSource = repo.Listele();
             }
             catch (Exception ex)
