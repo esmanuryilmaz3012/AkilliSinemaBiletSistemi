@@ -2,7 +2,7 @@
 {
     public class Film
     {
-        private string _ad;
+        private string _ad = string.Empty;
         private int _sureDakika;
 
         public int FilmId { get; set; }
@@ -18,7 +18,7 @@
             }
         }
 
-        public string Tur { get; set; }
+        public string Tur { get; set; } = string.Empty;
 
         public int SureDakika
         {

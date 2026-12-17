@@ -1,3 +1,5 @@
 <Solution>
   <Project Path="AkilliSinemaBiletSistemi/AkilliSinemaBiletSistemi.csproj" />
+  <Project Path="SinemaCekirdek/SinemaCekirdek.csproj" />
+  <Project Path="SinemaMcpSunucusu/SinemaMcpSunucusu.csproj" />
 </Solution>
