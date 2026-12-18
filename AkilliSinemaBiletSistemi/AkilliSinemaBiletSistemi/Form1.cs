@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
+using DevExpress.LookAndFeel;
 using DevExpress.Utils;
 using DevExpress.XtraEditors;
 using DevExpress.XtraEditors.Controls;
@@ -10,25 +11,38 @@ using DevExpress.XtraGrid;
 using DevExpress.XtraGrid.Views.Grid;
 using SinemaCekirdek.Istisnalar;
 using SinemaCekirdek.Modeller;
+using SinemaCekirdek.Odeme;
 using SinemaCekirdek.Veritabani;
 
 namespace AkilliSinemaBiletSistemi
 {
     public partial class AkilliSinemaBiletSistemi : Form
     {
-        private const int KoltukBoyutu = 40;
-        private const int KoltukAralik = 6;
+        // Renk paleti
+        private static readonly Color Koyu = Color.FromArgb(30, 41, 59);
+        private static readonly Color Zemin = Color.FromArgb(241, 245, 249);
+        private static readonly Color BosKoltuk = Color.FromArgb(134, 239, 172);
+        private static readonly Color SeciliKoltuk = Color.FromArgb(59, 130, 246);
+        private static readonly Color DoluKoltuk = Color.FromArgb(156, 163, 175);
+        private static readonly Color Vurgu = Color.FromArgb(37, 99, 235);
+
+        private const int KoltukBoyutu = 44;
+        private const int KoltukAralik = 8;
 
         private readonly KatalogRepository _katalog;
         private readonly SeansRepository _seansRepo;
         private readonly BiletRepository _biletRepo;
+        private readonly IOdemeServisi _odemeServisi = new SimulasyonOdemeServisi();
 
         private readonly HashSet<int> _secili = new HashSet<int>();
         private readonly Dictionary<int, SimpleButton> _koltukButonlari = new Dictionary<int, SimpleButton>();
         private SeansKaydi _secilenSeans;
 
+        private Panel pnlUst;
+        private Panel pnlIcerik;
         private Panel pnlSecim;
         private Panel pnlKoltuk;
+        private Panel pnlOdeme;
         private Panel pnlHarita;
         private ComboBoxEdit cmbSehir;
         private ComboBoxEdit cmbSinema;
@@ -36,13 +50,20 @@ namespace AkilliSinemaBiletSistemi
         private GridView grvSeanslar;
         private LabelControl lblBaslik;
         private LabelControl lblOzet;
+        private LabelControl lblOdemeOzet;
         private TextEdit txtAd;
         private TextEdit txtSoyad;
         private TextEdit txtEposta;
+        private TextEdit txtKartSahibi;
+        private TextEdit txtKartNo;
+        private TextEdit txtSkt;
+        private TextEdit txtCvv;
+        private SimpleButton btnOde;
 
         public AkilliSinemaBiletSistemi()
         {
             InitializeComponent();
+            UserLookAndFeel.Default.SetSkinStyle("Office 2019 Colorful");
 
             var veritabani = new SinemaVeritabani(Veritabani.Baglanti.DizeAl());
             _katalog = new KatalogRepository(veritabani);
@@ -68,97 +89,89 @@ namespace AkilliSinemaBiletSistemi
             }
         }
 
+        // ---------- Genel yerleşim ----------
+
         private void ArayuzuOlustur()
         {
             Text = "Akıllı Sinema Bilet Sistemi";
-            ClientSize = new Size(980, 660);
+            ClientSize = new Size(1000, 680);
             StartPosition = FormStartPosition.CenterScreen;
+            BackColor = Zemin;
+            Font = new Font("Segoe UI", 9.5F);
 
+            pnlUst = new Panel { Dock = DockStyle.Top, Height = 70, BackColor = Koyu };
+            var lblUst = new LabelControl { Text = "Akıllı Sinema Bilet Sistemi", Location = new Point(24, 14) };
+            lblUst.Appearance.Font = new Font("Segoe UI", 16F, FontStyle.Bold);
+            lblUst.Appearance.ForeColor = Color.White;
+            var lblAltBaslik = new LabelControl { Text = "Seans seç, koltuğunu belirle, biletini al", Location = new Point(26, 44) };
+            lblAltBaslik.Appearance.ForeColor = Color.FromArgb(203, 213, 225);
+            pnlUst.Controls.Add(lblUst);
+            pnlUst.Controls.Add(lblAltBaslik);
+
+            pnlIcerik = new Panel { Dock = DockStyle.Fill, Padding = new Padding(20) };
             pnlSecim = new Panel { Dock = DockStyle.Fill };
             pnlKoltuk = new Panel { Dock = DockStyle.Fill, Visible = false };
+            pnlOdeme = new Panel { Dock = DockStyle.Fill, Visible = false };
 
             SecimEkraniniKur();
             KoltukEkraniniKur();
+            OdemeEkraniniKur();
 
-            Controls.Add(pnlKoltuk);
-            Controls.Add(pnlSecim);
+            pnlIcerik.Controls.Add(pnlOdeme);
+            pnlIcerik.Controls.Add(pnlKoltuk);
+            pnlIcerik.Controls.Add(pnlSecim);
+
+            // Fill panel önce, üst panel sonra eklenmeli.
+            Controls.Add(pnlIcerik);
+            Controls.Add(pnlUst);
         }
+
+
+        // ---------- 1. Seans seçimi ----------
 
         private void SecimEkraniniKur()
         {
-            var lblSehir = new LabelControl { Text = "Şehir", Location = new Point(20, 20) };
-            cmbSehir = new ComboBoxEdit { Location = new Point(20, 42), Size = new Size(200, 24) };
+            var pnlFiltre = new Panel { Dock = DockStyle.Top, Height = 80, BackColor = Color.White };
+
+            var lblSehir = new LabelControl { Text = "Şehir", Location = new Point(16, 12) };
+            cmbSehir = new ComboBoxEdit { Location = new Point(16, 34), Size = new Size(200, 24) };
             cmbSehir.Properties.TextEditStyle = TextEditStyles.DisableTextEditor;
             cmbSehir.SelectedIndexChanged += (s, e) => SinemalariYukle();
 
-            var lblSinema = new LabelControl { Text = "Sinema", Location = new Point(240, 20) };
-            cmbSinema = new ComboBoxEdit { Location = new Point(240, 42), Size = new Size(280, 24) };
+            var lblSinema = new LabelControl { Text = "Sinema", Location = new Point(236, 12) };
+            cmbSinema = new ComboBoxEdit { Location = new Point(236, 34), Size = new Size(300, 24) };
             cmbSinema.Properties.TextEditStyle = TextEditStyles.DisableTextEditor;
             cmbSinema.SelectedIndexChanged += (s, e) => SeanslariYukle();
 
-            grdSeanslar = new GridControl { Location = new Point(20, 80), Size = new Size(940, 500) };
+            pnlFiltre.Controls.AddRange(new Control[] { lblSehir, cmbSehir, lblSinema, cmbSinema });
+
+            grdSeanslar = new GridControl { Dock = DockStyle.Fill };
             grvSeanslar = new GridView(grdSeanslar);
             grdSeanslar.MainView = grvSeanslar;
             grvSeanslar.OptionsBehavior.Editable = false;
             grvSeanslar.OptionsView.ShowGroupPanel = false;
-            grdSeanslar.DoubleClick += (s, e) => KoltukEkraninaGec();
+            grvSeanslar.OptionsView.EnableAppearanceEvenRow = true;
+            grvSeanslar.Appearance.EvenRow.BackColor = Color.FromArgb(248, 250, 252);
+            grvSeanslar.Appearance.EvenRow.Options.UseBackColor = true;
+            grvSeanslar.Appearance.FocusedRow.BackColor = Color.FromArgb(219, 234, 254);
+            grvSeanslar.Appearance.FocusedRow.ForeColor = Koyu;
+            grvSeanslar.Appearance.FocusedRow.Options.UseBackColor = true;
+            grvSeanslar.Appearance.FocusedRow.Options.UseForeColor = true;
+            grvSeanslar.Appearance.HeaderPanel.BackColor = Koyu;
+            grvSeanslar.Appearance.HeaderPanel.ForeColor = Color.White;
+            grvSeanslar.Appearance.HeaderPanel.Options.UseBackColor = true;
+            grvSeanslar.Appearance.HeaderPanel.Options.UseForeColor = true;
+            grvSeanslar.DoubleClick += (s, e) => KoltukEkraninaGec();
 
-            var btnKoltukSec = new SimpleButton
-            {
-                Text = "Koltukları Seç",
-                Location = new Point(20, 595),
-                Size = new Size(180, 36)
-            };
+            var pnlAltSecim = new Panel { Dock = DockStyle.Bottom, Height = 70, BackColor = Color.White };
+            var btnKoltukSec = BirincilButon("Koltukları Seç", new Point(16, 14), new Size(200, 42));
             btnKoltukSec.Click += (s, e) => KoltukEkraninaGec();
+            pnlAltSecim.Controls.Add(btnKoltukSec);
 
-            pnlSecim.Controls.AddRange(new Control[]
-            {
-                lblSehir, cmbSehir, lblSinema, cmbSinema, grdSeanslar, btnKoltukSec
-            });
-        }
-
-        private void KoltukEkraniniKur()
-        {
-            lblBaslik = new LabelControl { Location = new Point(20, 15) };
-            pnlHarita = new Panel
-            {
-                Location = new Point(20, 50),
-                Size = new Size(600, 520),
-                AutoScroll = true
-            };
-
-            var lblAd = new LabelControl { Text = "Ad", Location = new Point(650, 60) };
-            txtAd = new TextEdit { Location = new Point(650, 80), Size = new Size(280, 24) };
-
-            var lblSoyad = new LabelControl { Text = "Soyad", Location = new Point(650, 115) };
-            txtSoyad = new TextEdit { Location = new Point(650, 135), Size = new Size(280, 24) };
-
-            var lblEposta = new LabelControl { Text = "E-posta", Location = new Point(650, 170) };
-            txtEposta = new TextEdit { Location = new Point(650, 190), Size = new Size(280, 24) };
-
-            lblOzet = new LabelControl { Location = new Point(650, 240) };
-
-            var btnSatinAl = new SimpleButton
-            {
-                Text = "Satın Al",
-                Location = new Point(650, 330),
-                Size = new Size(180, 40)
-            };
-            btnSatinAl.Click += (s, e) => SatinAlTiklandi();
-
-            var btnGeri = new SimpleButton
-            {
-                Text = "Geri",
-                Location = new Point(20, 595),
-                Size = new Size(120, 36)
-            };
-            btnGeri.Click += (s, e) => SecimEkranina();
-
-            pnlKoltuk.Controls.AddRange(new Control[]
-            {
-                lblBaslik, pnlHarita, lblAd, txtAd, lblSoyad, txtSoyad,
-                lblEposta, txtEposta, lblOzet, btnSatinAl, btnGeri
-            });
+            // Fill olan grid önce, Top ve Bottom paneller sonra eklenmeli.
+            pnlSecim.Controls.Add(grdSeanslar);
+            pnlSecim.Controls.Add(pnlAltSecim);
+            pnlSecim.Controls.Add(pnlFiltre);
         }
 
         private void SinemalariYukle()
@@ -216,6 +229,49 @@ namespace AkilliSinemaBiletSistemi
             grvSeanslar.BestFitColumns();
         }
 
+        // ---------- 2. Koltuk seçimi ----------
+
+        private void KoltukEkraniniKur()
+        {
+            lblBaslik = new LabelControl { Location = new Point(0, 0) };
+            lblBaslik.Appearance.Font = new Font("Segoe UI", 12F, FontStyle.Bold);
+
+            pnlHarita = new Panel
+            {
+                Location = new Point(0, 44),
+                Size = new Size(640, 440),
+                BackColor = Color.White,
+                AutoScroll = true
+            };
+
+            var pnlSag = new Panel { Dock = DockStyle.Right, Width = 320, BackColor = Color.White };
+
+            var lblAd = new LabelControl { Text = "Ad", Location = new Point(20, 20) };
+            txtAd = new TextEdit { Location = new Point(20, 42), Size = new Size(280, 24) };
+
+            var lblSoyad = new LabelControl { Text = "Soyad", Location = new Point(20, 90) };
+            txtSoyad = new TextEdit { Location = new Point(20, 112), Size = new Size(280, 24) };
+
+            var lblEposta = new LabelControl { Text = "E-posta", Location = new Point(20, 160) };
+            txtEposta = new TextEdit { Location = new Point(20, 182), Size = new Size(280, 24) };
+
+            lblOzet = new LabelControl { Location = new Point(20, 240) };
+            lblOzet.Appearance.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
+
+            var btnOdemeyeGec = BirincilButon("Ödemeye Geç", new Point(20, 400), new Size(280, 44));
+            btnOdemeyeGec.Click += (s, e) => OdemeEkraninaGec();
+
+            pnlSag.Controls.AddRange(new Control[]
+            {
+                lblAd, txtAd, lblSoyad, txtSoyad, lblEposta, txtEposta, lblOzet, btnOdemeyeGec
+            });
+
+            var btnGeri = IkincilButon("Geri", new Point(0, 500), new Size(120, 40));
+            btnGeri.Click += (s, e) => SecimEkranina();
+
+            pnlKoltuk.Controls.AddRange(new Control[] { lblBaslik, pnlHarita, btnGeri, pnlSag });
+        }
+
         private void KoltukEkraninaGec()
         {
             var secilen = grvSeanslar.GetFocusedRow() as SeansKaydi;
@@ -227,20 +283,13 @@ namespace AkilliSinemaBiletSistemi
 
             _secilenSeans = secilen;
             _secili.Clear();
-            lblBaslik.Text = $"{secilen.FilmAd}  |  {secilen.SalonAd}  |  " +
-                             $"{secilen.BaslangicZamani:dd.MM.yyyy HH:mm}";
+            lblBaslik.Text = $"{secilen.FilmAd}   |   {secilen.SalonAd}   |   {secilen.BaslangicZamani:dd.MM.yyyy HH:mm}";
 
             HaritayiYukle();
             OzetGuncelle();
 
             pnlSecim.Visible = false;
             pnlKoltuk.Visible = true;
-        }
-
-        private void SecimEkranina()
-        {
-            pnlKoltuk.Visible = false;
-            pnlSecim.Visible = true;
         }
 
         private void HaritayiYukle()
@@ -265,6 +314,7 @@ namespace AkilliSinemaBiletSistemi
                     Size = new Size(genislik, 24)
                 };
                 perde.Appearance.TextOptions.HAlignment = HorzAlignment.Center;
+                perde.Appearance.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
                 pnlHarita.Controls.Add(perde);
 
                 foreach (var k in koltuklar)
@@ -275,13 +325,15 @@ namespace AkilliSinemaBiletSistemi
                         Size = new Size(KoltukBoyutu, KoltukBoyutu),
                         Location = new Point(
                             (k.Numara - 1) * (KoltukBoyutu + KoltukAralik),
-                            40 + (k.Satir[0] - 'A') * (KoltukBoyutu + KoltukAralik)),
+                            30 + (k.Satir[0] - 'A') * (KoltukBoyutu + KoltukAralik)),
                         Tag = k.KoltukId,
                         Enabled = !k.Dolu
                     };
 
                     btn.Appearance.Options.UseBackColor = true;
-                    btn.Appearance.BackColor = k.Dolu ? Color.Gray : Color.LightGreen;
+                    btn.Appearance.BackColor = k.Dolu ? DoluKoltuk : BosKoltuk;
+                    btn.Appearance.ForeColor = Koyu;
+                    btn.Appearance.Options.UseForeColor = true;
 
                     if (!k.Dolu)
                         btn.Click += KoltukTiklandi;
@@ -303,12 +355,14 @@ namespace AkilliSinemaBiletSistemi
 
             if (_secili.Remove(koltukId))
             {
-                btn.Appearance.BackColor = Color.LightGreen;
+                btn.Appearance.BackColor = BosKoltuk;
+                btn.Appearance.ForeColor = Koyu;
             }
             else
             {
                 _secili.Add(koltukId);
-                btn.Appearance.BackColor = Color.SteelBlue;
+                btn.Appearance.BackColor = SeciliKoltuk;
+                btn.Appearance.ForeColor = Color.White;
             }
 
             OzetGuncelle();
@@ -332,58 +386,206 @@ namespace AkilliSinemaBiletSistemi
                 "Toplam: " + toplam.ToString("N2") + " TL";
         }
 
-        private void SatinAlTiklandi()
-        {
-            string ad = txtAd.Text.Trim();
-            string soyad = txtSoyad.Text.Trim();
-            string eposta = txtEposta.Text.Trim();
+        // ---------- 3. Ödeme ----------
 
+        private void OdemeEkraniniKur()
+        {
+            var lblOdemeBaslik = new LabelControl { Text = "Ödeme", Location = new Point(0, 0) };
+            lblOdemeBaslik.Appearance.Font = new Font("Segoe UI", 14F, FontStyle.Bold);
+
+            var pnlKart = new Panel
+            {
+                Location = new Point(0, 50),
+                Size = new Size(460, 380),
+                BackColor = Color.White,
+                BorderStyle = BorderStyle.FixedSingle
+            };
+
+            var lblKartBaslik = new LabelControl { Text = "Kart Bilgileri (simülasyon)", Location = new Point(20, 16) };
+            lblKartBaslik.Appearance.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
+
+            var lblSahip = new LabelControl { Text = "Kart Sahibi", Location = new Point(20, 56) };
+            txtKartSahibi = GirisOlustur(new Point(20, 78), 420);
+
+            var lblNo = new LabelControl { Text = "Kart Numarası", Location = new Point(20, 118) };
+            txtKartNo = GirisOlustur(new Point(20, 140), 420);
+            txtKartNo.Properties.MaxLength = 19;
+
+            var lblSkt = new LabelControl { Text = "Son Kullanma (AA/YY)", Location = new Point(20, 180) };
+            txtSkt = GirisOlustur(new Point(20, 202), 200);
+            txtSkt.Properties.MaxLength = 5;
+
+            var lblCvv = new LabelControl { Text = "CVV", Location = new Point(240, 180) };
+            txtCvv = GirisOlustur(new Point(240, 202), 200);
+            txtCvv.Properties.MaxLength = 4;
+            txtCvv.Properties.PasswordChar = '*';
+
+            var lblGuvenlik = new LabelControl
+            {
+                Text = "Kart bilgileri kaydedilmez. Test kartı: 4000 0000 0000 0002 (reddedilir)\n" +
+                       "Onay testi için Luhn geçerli herhangi bir numara ve gelecek bir tarih kullanın.",
+                Location = new Point(20, 260),
+                AutoSizeMode = LabelAutoSizeMode.None,
+                Size = new Size(420, 60)
+            };
+            lblGuvenlik.Appearance.ForeColor = Color.FromArgb(100, 116, 139);
+
+            pnlKart.Controls.AddRange(new Control[]
+            {
+                lblKartBaslik, lblSahip, txtKartSahibi, lblNo, txtKartNo,
+                lblSkt, txtSkt, lblCvv, txtCvv, lblGuvenlik
+            });
+
+            lblOdemeOzet = new LabelControl { Location = new Point(490, 50) };
+            lblOdemeOzet.Appearance.Font = new Font("Segoe UI", 11F, FontStyle.Bold);
+
+            var btnOdemeGeri = IkincilButon("Geri", new Point(0, 460), new Size(120, 42));
+            btnOdemeGeri.Click += (s, e) => KoltukEkranaDon();
+
+            btnOde = BirincilButon("Öde", new Point(490, 460), new Size(200, 44));
+            btnOde.Click += (s, e) => OdemeYapTiklandi();
+
+            pnlOdeme.Controls.AddRange(new Control[]
+            {
+                lblOdemeBaslik, pnlKart, lblOdemeOzet, btnOdemeGeri, btnOde
+            });
+        }
+
+
+        private void OdemeEkraninaGec()
+        {
             if (_secili.Count == 0)
             {
                 XtraMessageBox.Show("En az bir koltuk seçmelisiniz.");
                 return;
             }
 
-            if (ad.Length == 0 || soyad.Length == 0)
+            if (txtAd.Text.Trim().Length == 0 || txtSoyad.Text.Trim().Length == 0)
             {
                 XtraMessageBox.Show("Ad ve soyad alanları boş bırakılamaz.");
                 return;
             }
 
-            if (!eposta.Contains("@"))
+            if (!txtEposta.Text.Contains("@"))
             {
                 XtraMessageBox.Show("Geçerli bir e-posta adresi girin.");
                 return;
             }
 
             decimal toplam = _secili.Count * _secilenSeans.Fiyat;
-            var onay = XtraMessageBox.Show(
-                $"{_secili.Count} koltuk için {toplam:N2} TL ödeme simüle edilecek. Onaylıyor musunuz?",
-                "Ödeme",
-                MessageBoxButtons.YesNo);
+            lblOdemeOzet.Text =
+                $"Film: {_secilenSeans.FilmAd}\n" +
+                $"Seans: {_secilenSeans.BaslangicZamani:dd.MM.yyyy HH:mm}\n" +
+                $"Koltuk adedi: {_secili.Count}\n\n" +
+                $"Ödenecek tutar:\n{toplam:N2} TL";
 
-            if (onay != DialogResult.Yes)
+            txtKartSahibi.Text = string.Empty;
+            txtKartNo.Text = string.Empty;
+            txtSkt.Text = string.Empty;
+            txtCvv.Text = string.Empty;
+
+            pnlKoltuk.Visible = false;
+            pnlOdeme.Visible = true;
+        }
+
+        private void KoltukEkranaDon()
+        {
+            pnlOdeme.Visible = false;
+            pnlKoltuk.Visible = true;
+        }
+
+        private void OdemeYapTiklandi()
+        {
+            OdemeBilgisi bilgi;
+            try
+            {
+                bilgi = new OdemeBilgisi(txtKartSahibi.Text, txtKartNo.Text, txtSkt.Text, txtCvv.Text);
+            }
+            catch (ArgumentException ex)
+            {
+                XtraMessageBox.Show(ex.Message);
                 return;
+            }
+
+            decimal toplam = _secili.Count * _secilenSeans.Fiyat;
+            string ad = txtAd.Text.Trim();
+            string soyad = txtSoyad.Text.Trim();
+            string eposta = txtEposta.Text.Trim();
+
+            OdemeSonucu sonuc = _odemeServisi.Ode(bilgi, toplam);
+            if (!sonuc.Basarili)
+            {
+                XtraMessageBox.Show("Ödeme alınamadı: " + sonuc.Mesaj);
+                return;
+            }
 
             try
             {
                 _biletRepo.SatinAl(_secilenSeans.SeansId, _secili.ToList(), ad, soyad, eposta);
-
-                XtraMessageBox.Show("Biletleriniz başarıyla alındı.");
-                txtAd.Text = txtSoyad.Text = txtEposta.Text = string.Empty;
-                SecimEkranina();
             }
             catch (KoltukDoluException ex)
             {
-                XtraMessageBox.Show(ex.Message);
+                _odemeServisi.Iade(sonuc.IslemNo);
+                XtraMessageBox.Show(ex.Message + " Ödemeniz iade edildi.");
                 _secili.Clear();
                 HaritayiYukle();
                 OzetGuncelle();
+                KoltukEkranaDon();
+                return;
             }
             catch (Exception ex)
             {
-                XtraMessageBox.Show("Satın alma tamamlanamadı: " + ex.Message);
+                _odemeServisi.Iade(sonuc.IslemNo);
+                XtraMessageBox.Show("Bilet kaydedilemedi, ödemeniz iade edildi: " + ex.Message);
+                return;
             }
+
+            XtraMessageBox.Show(
+                $"Ödeme alındı.\nİşlem no: {sonuc.IslemNo}\nKart: {bilgi.MaskeliNo}\n\nBiletleriniz hazır.",
+                "Teşekkürler");
+
+            txtAd.Text = txtSoyad.Text = txtEposta.Text = string.Empty;
+            txtKartSahibi.Text = txtKartNo.Text = txtSkt.Text = txtCvv.Text = string.Empty;
+            SecimEkranina();
+        }
+
+        // ---------- Ortak ----------
+
+        private void SecimEkranina()
+        {
+            _secili.Clear();
+            _koltukButonlari.Clear();
+            pnlHarita.Controls.Clear();
+            pnlOdeme.Visible = false;
+            pnlKoltuk.Visible = false;
+            pnlSecim.Visible = true;
+        }
+
+        private static TextEdit GirisOlustur(Point konum, int genislik)
+        {
+            return new TextEdit { Location = konum, Size = new Size(genislik, 26) };
+        }
+
+        private static SimpleButton BirincilButon(string metin, Point konum, Size boyut)
+        {
+            var btn = new SimpleButton { Text = metin, Location = konum, Size = boyut };
+            btn.Appearance.BackColor = Vurgu;
+            btn.Appearance.ForeColor = Color.White;
+            btn.Appearance.Options.UseBackColor = true;
+            btn.Appearance.Options.UseForeColor = true;
+            btn.Appearance.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
+            btn.Appearance.Options.UseFont = true;
+            return btn;
+        }
+
+        private static SimpleButton IkincilButon(string metin, Point konum, Size boyut)
+        {
+            var btn = new SimpleButton { Text = metin, Location = konum, Size = boyut };
+            btn.Appearance.BackColor = Color.White;
+            btn.Appearance.ForeColor = Koyu;
+            btn.Appearance.Options.UseBackColor = true;
+            btn.Appearance.Options.UseForeColor = true;
+            return btn;
         }
     }
 }
