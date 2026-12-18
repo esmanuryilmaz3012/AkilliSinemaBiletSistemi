@@ -45,8 +45,7 @@
             // lblSecim
             // 
             lblSecim.AutoSize = true;
-            lblSecim.Dock = DockStyle.Bottom;
-            lblSecim.Location = new Point(0, 435);
+            lblSecim.Location = new Point(12, 426);
             lblSecim.Name = "lblSecim";
             lblSecim.Size = new Size(38, 15);
             lblSecim.TabIndex = 0;
