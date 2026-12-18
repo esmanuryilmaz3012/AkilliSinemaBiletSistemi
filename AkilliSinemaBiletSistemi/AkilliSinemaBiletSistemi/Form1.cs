@@ -19,6 +19,7 @@ namespace AkilliSinemaBiletSistemi
                 var repo = new SinemaCekirdek.Veritabani.FilmRepository(veritabani);
 
                 gridControl1.DataSource = repo.Listele();
+                new KoltukHaritasiForm(1).Show();
             }
             catch (Exception ex)
             {
