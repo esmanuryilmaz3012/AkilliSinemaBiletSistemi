@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Linq;
+using System.Text;
 
 namespace SinemaCekirdek.Odeme
 {
@@ -39,7 +40,7 @@ namespace SinemaCekirdek.Odeme
         public string SonDortHane => _kartNo.Substring(_kartNo.Length - 4);
         public string MaskeliNo => "**** **** **** " + SonDortHane;
 
-        private static bool LuhnGecerliMi(string no)
+        public static bool LuhnGecerliMi(string no)
         {
             if (no.Length < 13 || no.Length > 19)
                 return false;
@@ -61,6 +62,23 @@ namespace SinemaCekirdek.Odeme
             }
 
             return toplam % 10 == 0;
+        }
+
+        public static string TestKartNumarasiUret()
+        {
+            var rnd = new Random();
+            var sb = new StringBuilder("4");
+            for (int i = 0; i < 14; i++)
+                sb.Append(rnd.Next(10));
+
+            for (int kontrol = 0; kontrol <= 9; kontrol++)
+            {
+                string aday = sb.ToString() + kontrol;
+                if (LuhnGecerliMi(aday))
+                    return aday;
+            }
+
+            throw new InvalidOperationException("Test kart numarası üretilemedi.");
         }
     }
 }
