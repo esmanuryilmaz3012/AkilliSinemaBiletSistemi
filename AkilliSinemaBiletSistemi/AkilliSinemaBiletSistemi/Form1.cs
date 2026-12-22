@@ -62,6 +62,7 @@ namespace AkilliSinemaBiletSistemi
         private TextEdit txtSkt;
         private TextEdit txtCvv;
         private SimpleButton btnOde;
+        private SimpleButton btnTestKart;
 
         public AkilliSinemaBiletSistemi()
         {
@@ -510,7 +511,7 @@ namespace AkilliSinemaBiletSistemi
             };
             lblGuvenlik.Appearance.ForeColor = Color.FromArgb(100, 116, 139);
 
-            btnTestKart = IkincilButon("Test kartı üret", new Point(20, 300), new Size(180, 30));
+            btnTestKart = IkincilButon("Test kartı üret", new Point(20, 330), new Size(180, 30));
             btnTestKart.Click += (s, e) =>
             {
                 txtKartNo.Text = OdemeBilgisi.TestKartNumarasiUret();
@@ -521,7 +522,7 @@ namespace AkilliSinemaBiletSistemi
             pnlKart.Controls.AddRange(new Control[]
             {
                 lblKartBaslik, lblSahip, txtKartSahibi, lblNo, txtKartNo,
-                lblSkt, txtSkt, lblCvv, txtCvv, lblGuvenlik
+                lblSkt, txtSkt, lblCvv, txtCvv, lblGuvenlik, btnTestKart
             });
 
             lblOdemeOzet = new LabelControl { Location = new Point(490, 50) };
