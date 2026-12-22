@@ -17,7 +17,7 @@ namespace SinemaCekirdek.Odeme
             if (!LuhnGecerliMi(_kartNo))
                 throw new ArgumentException("Kart numarası geçersiz.");
 
-            var parcalar = (sonKullanma ?? string.Empty).Trim().Split('/');
+            var parcalar = (sonKullanma ?? string.Empty).Trim().Split(new[] { '/', '.', '-' });
             if (parcalar.Length != 2 ||
                 !int.TryParse(parcalar[0], out int ay) ||
                 !int.TryParse(parcalar[1], out int yy) ||

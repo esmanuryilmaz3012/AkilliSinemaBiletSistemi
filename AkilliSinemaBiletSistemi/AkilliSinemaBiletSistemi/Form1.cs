@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
@@ -63,6 +64,8 @@ namespace AkilliSinemaBiletSistemi
         private TextEdit txtCvv;
         private SimpleButton btnOde;
         private SimpleButton btnTestKart;
+        private FlowLayoutPanel pnlSalonChip;
+        private string _secilenSalon;
 
         public AkilliSinemaBiletSistemi()
         {
@@ -106,12 +109,18 @@ namespace AkilliSinemaBiletSistemi
 
         private void SeanslariYukle(Sinema sinema)
         {
+            _secilenTur = null;
+            _secilenSalon = null;
+
             try
             {
                 _tumSeanslar = _katalog.YaklasanSeanslariGetir(sinema.SinemaId);
 
                 var turler = new[] { "Tümü" }.Concat(_tumSeanslar.Select(s => s.Tur).Distinct().OrderBy(t => t));
                 ChipleriOlustur(pnlTurChip, turler, t => t, TurSecildi);
+
+                var salonlar = new[] { "Tümü" }.Concat(_tumSeanslar.Select(s => s.SalonAd).Distinct().OrderBy(a => a));
+                ChipleriOlustur(pnlSalonChip, salonlar, a => a, SalonSecildi);
             }
             catch (Exception ex)
             {
@@ -122,14 +131,21 @@ namespace AkilliSinemaBiletSistemi
         private void TurSecildi(string tur)
         {
             _secilenTur = tur == "Tümü" ? null : tur;
-            TurFiltresiniUygula();
+            FiltreyiUygula();
         }
 
-        private void TurFiltresiniUygula()
+        private void SalonSecildi(string salon)
         {
-            grdSeanslar.DataSource = _secilenTur == null
-                ? _tumSeanslar
-                : _tumSeanslar.Where(s => s.Tur == _secilenTur).ToList();
+            _secilenSalon = salon == "Tümü" ? null : salon;
+            FiltreyiUygula();
+        }
+
+        private void FiltreyiUygula()
+        {
+            grdSeanslar.DataSource = _tumSeanslar
+                .Where(s => _secilenTur == null || s.Tur == _secilenTur)
+                .Where(s => _secilenSalon == null || s.SalonAd == _secilenSalon)
+                .ToList();
 
             SeansGridiniAyarla();
         }
@@ -193,7 +209,7 @@ namespace AkilliSinemaBiletSistemi
         private void ArayuzuOlustur()
         {
             Text = "Akıllı Sinema Bilet Sistemi";
-            ClientSize = new Size(1000, 740);
+            ClientSize = new Size(1000, 800);
             StartPosition = FormStartPosition.CenterScreen;
             BackColor = Zemin;
             Font = new Font("Segoe UI", 9.5F);
@@ -243,17 +259,19 @@ namespace AkilliSinemaBiletSistemi
 
         private void SecimEkraniniKur()
         {
-            var pnlFiltre = new Panel { Dock = DockStyle.Top, Height = 200, BackColor = Color.White };
+            var pnlFiltre = new Panel { Dock = DockStyle.Top, Height = 260, BackColor = Color.White };
 
             pnlSehirChip = ChipAlani(new Point(16, 30));
             pnlSinemaChip = ChipAlani(new Point(16, 92));
             pnlTurChip = ChipAlani(new Point(16, 154));
+            pnlSalonChip = ChipAlani(new Point(16, 216));
 
             pnlFiltre.Controls.AddRange(new Control[]
             {
         new LabelControl { Text = "Şehir", Location = new Point(16, 8) }, pnlSehirChip,
         new LabelControl { Text = "Sinema", Location = new Point(16, 70) }, pnlSinemaChip,
-        new LabelControl { Text = "Tür", Location = new Point(16, 132) }, pnlTurChip
+        new LabelControl { Text = "Tür", Location = new Point(16, 132) }, pnlTurChip,
+        new LabelControl { Text = "Salon", Location = new Point(16, 194) }, pnlSalonChip
             });
 
             grdSeanslar = new GridControl { Dock = DockStyle.Fill };
@@ -515,7 +533,7 @@ namespace AkilliSinemaBiletSistemi
             btnTestKart.Click += (s, e) =>
             {
                 txtKartNo.Text = OdemeBilgisi.TestKartNumarasiUret();
-                txtSkt.Text = DateTime.Today.AddYears(3).ToString("MM/yy");
+                txtSkt.Text = DateTime.Today.AddYears(3).ToString("MM/yy", CultureInfo.InvariantCulture);
                 txtCvv.Text = "123";
             };
 
