@@ -139,7 +139,7 @@ namespace AkilliSinemaBiletSistemi
             dtTarih.Properties.DisplayFormat.FormatString = "dd MMMM yyyy dddd";
             dtTarih.Properties.EditFormat.FormatType = FormatType.DateTime;
             dtTarih.Properties.EditFormat.FormatString = "dd.MM.yyyy";
-            dtTarih.DateTime = DateTime.Today;
+            dtTarih.DateTime = DateTime.Today;  // olay bağlanmadan önce değer atanır
             dtTarih.EditValueChanged += (s, e) => FiltreyiUygula();
 
             pnlUst.Controls.Add(lblTarih);
@@ -248,6 +248,12 @@ namespace AkilliSinemaBiletSistemi
             {
                 _tumSeanslar = _katalog.YaklasanSeanslariGetir(sinema.SinemaId);
 
+                if (_tumSeanslar.Count > 0 &&
+    !_tumSeanslar.Any(s => s.BaslangicZamani.Date == dtTarih.DateTime.Date))
+                {
+                    dtTarih.DateTime = _tumSeanslar.Min(s => s.BaslangicZamani.Date);
+                }
+
                 var turler = new[] { "Tümü" }.Concat(_tumSeanslar.Select(s => s.Tur).Distinct().OrderBy(t => t));
                 ChipleriOlustur(pnlTurChip, turler, t => t, TurSecildi);
 
@@ -274,8 +280,11 @@ namespace AkilliSinemaBiletSistemi
 
         private void FiltreyiUygula()
         {
-            var secilenGun = dtTarih.DateTime.Date;
+            if (dtTarih.EditValue == null)
+                dtTarih.DateTime = DateTime.Today;
 
+            var secilenGun = dtTarih.DateTime.Date;
+            
             grdSeanslar.DataSource = _tumSeanslar
                 .Where(s => s.BaslangicZamani.Date == secilenGun)
                 .Where(s => _secilenTur == null || s.Tur == _secilenTur)
