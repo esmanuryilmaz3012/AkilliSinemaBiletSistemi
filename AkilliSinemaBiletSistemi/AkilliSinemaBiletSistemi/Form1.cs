@@ -66,6 +66,8 @@ namespace AkilliSinemaBiletSistemi
         private SimpleButton btnTestKart;
         private FlowLayoutPanel pnlSalonChip;
         private string _secilenSalon;
+        private DateEdit dtTarih;
+        private LabelControl lblTarih;
 
         public AkilliSinemaBiletSistemi()
         {
@@ -142,7 +144,10 @@ namespace AkilliSinemaBiletSistemi
 
         private void FiltreyiUygula()
         {
+            var secilenGun = dtTarih.DateTime.Date;
+
             grdSeanslar.DataSource = _tumSeanslar
+                .Where(s => s.BaslangicZamani.Date == secilenGun)
                 .Where(s => _secilenTur == null || s.Tur == _secilenTur)
                 .Where(s => _secilenSalon == null || s.SalonAd == _secilenSalon)
                 .ToList();
@@ -222,6 +227,33 @@ namespace AkilliSinemaBiletSistemi
             lblAltBaslik.Appearance.ForeColor = Color.FromArgb(203, 213, 225);
             pnlUst.Controls.Add(lblUst);
             pnlUst.Controls.Add(lblAltBaslik);
+
+            lblTarih = new LabelControl
+            {
+                Text = "Tarih",
+                Location = new Point(ClientSize.Width - 204, 14),
+                Anchor = AnchorStyles.Top | AnchorStyles.Right
+            };
+            lblTarih.Appearance.ForeColor = Color.White;
+            lblTarih.Appearance.Options.UseForeColor = true;
+
+            dtTarih = new DateEdit
+            {
+                Location = new Point(ClientSize.Width - 204, 36),
+                Size = new Size(180, 26),
+                Anchor = AnchorStyles.Top | AnchorStyles.Right
+            };
+            dtTarih.Properties.MinValue = DateTime.Today;
+            dtTarih.Properties.MaxValue = DateTime.Today.AddDays(41);
+            dtTarih.Properties.DisplayFormat.FormatType = FormatType.DateTime;
+            dtTarih.Properties.DisplayFormat.FormatString = "dd MMMM yyyy dddd";
+            dtTarih.Properties.EditFormat.FormatType = FormatType.DateTime;
+            dtTarih.Properties.EditFormat.FormatString = "dd.MM.yyyy";
+            dtTarih.DateTime = DateTime.Today;
+            dtTarih.EditValueChanged += (s, e) => FiltreyiUygula();
+
+            pnlUst.Controls.Add(lblTarih);
+            pnlUst.Controls.Add(dtTarih);
 
             pnlIcerik = new Panel { Dock = DockStyle.Fill, Padding = new Padding(20) };
             pnlSecim = new Panel { Dock = DockStyle.Fill };
