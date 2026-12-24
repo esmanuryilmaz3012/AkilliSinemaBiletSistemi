@@ -95,7 +95,7 @@ namespace AkilliSinemaBiletSistemi
             Font = new Font("Segoe UI", 9.5F);
 
             // Üst başlık
-            pnlUst = new Panel { Dock = DockStyle.Top, Height = 70, BackColor = Koyu };
+            pnlUst = new Panel { Dock = DockStyle.Top, Width = ClientSize.Width, Height = 70, BackColor = Koyu };
 
             var lblUst = new LabelControl { Text = "Akıllı Sinema Bilet Sistemi", Location = new Point(24, 14) };
             lblUst.Appearance.Font = new Font("Segoe UI", 16F, FontStyle.Bold);
@@ -133,7 +133,6 @@ namespace AkilliSinemaBiletSistemi
                 Size = new Size(180, 26),
                 Anchor = AnchorStyles.Top | AnchorStyles.Right
             };
-            pnlUst.Controls.Add(dtTarih);
             dtTarih.Properties.MinValue = DateTime.Today;
             dtTarih.Properties.MaxValue = DateTime.Today.AddDays(41);
             dtTarih.Properties.DisplayFormat.FormatType = FormatType.DateTime;
