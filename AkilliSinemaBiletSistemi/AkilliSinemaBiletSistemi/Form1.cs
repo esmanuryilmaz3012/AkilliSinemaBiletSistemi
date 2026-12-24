@@ -146,15 +146,6 @@ namespace AkilliSinemaBiletSistemi
             pnlUst.Controls.Add(dtTarih);
             pnlUst.Controls.AddRange(new Control[] { lblUst, lblAltBaslik, btnSeanslar, btnBiletlerim });
 
-            // Adım göstergesi
-            pnlAdim = new Panel { Dock = DockStyle.Top, Height = 38, BackColor = Color.White };
-            lblAdim1 = new LabelControl { Text = "1  Seans", Location = new Point(24, 10) };
-            var ok1 = new LabelControl { Text = "›", Location = new Point(118, 8) };
-            lblAdim2 = new LabelControl { Text = "2  Koltuk", Location = new Point(140, 10) };
-            var ok2 = new LabelControl { Text = "›", Location = new Point(230, 8) };
-            lblAdim3 = new LabelControl { Text = "3  Ödeme", Location = new Point(252, 10) };
-            pnlAdim.Controls.AddRange(new Control[] { lblAdim1, ok1, lblAdim2, ok2, lblAdim3 });
-
             // İçerik ekranları
             pnlIcerik = new Panel { Dock = DockStyle.Fill, Padding = new Padding(20) };
             pnlSecim = new Panel { Dock = DockStyle.Fill, Visible = false };
@@ -170,11 +161,8 @@ namespace AkilliSinemaBiletSistemi
             BiletlerimiKur();
 
             pnlIcerik.Controls.AddRange(new Control[] { pnlBiletler, pnlSonuc, pnlOdeme, pnlKoltuk, pnlSecim });
-
-            // Fill panel önce, üst paneller sonra eklenmeli.
-            Controls.Add(pnlIcerik);
+          
             Controls.Add(pnlAdim);
-            Controls.Add(pnlUst);
 
             EtiketleriDuzenle(this);
             EkraniGoster(pnlSecim);
@@ -186,24 +174,6 @@ namespace AkilliSinemaBiletSistemi
             {
                 if (c is Panel p)
                     p.Visible = p == hedef;
-            }
-
-            int adim = hedef == pnlSecim ? 1 : hedef == pnlKoltuk ? 2 : hedef == pnlOdeme ? 3 : 0;
-            pnlAdim.Visible = adim > 0;
-            if (adim > 0)
-                AdimGuncelle(adim);
-        }
-
-        private void AdimGuncelle(int adim)
-        {
-            var etiketler = new[] { lblAdim1, lblAdim2, lblAdim3 };
-            for (int i = 0; i < etiketler.Length; i++)
-            {
-                bool aktif = i + 1 == adim;
-                etiketler[i].Appearance.ForeColor = aktif ? Vurgu : Soluk;
-                etiketler[i].Appearance.Font = new Font("Segoe UI", 10F, aktif ? FontStyle.Bold : FontStyle.Regular);
-                etiketler[i].Appearance.Options.UseForeColor = true;
-                etiketler[i].Appearance.Options.UseFont = true;
             }
         }
 
