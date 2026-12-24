@@ -208,10 +208,7 @@ namespace AkilliSinemaBiletSistemi
             grvSeanslar.Appearance.FocusedRow.ForeColor = Koyu;
             grvSeanslar.Appearance.FocusedRow.Options.UseBackColor = true;
             grvSeanslar.Appearance.FocusedRow.Options.UseForeColor = true;
-            grvSeanslar.Appearance.HeaderPanel.BackColor = Koyu;
-            grvSeanslar.Appearance.HeaderPanel.ForeColor = Color.White;
-            grvSeanslar.Appearance.HeaderPanel.Options.UseBackColor = true;
-            grvSeanslar.Appearance.HeaderPanel.Options.UseForeColor = true;
+            BaslikStiliUygula(grvSeanslar);
             grvSeanslar.DoubleClick += (s, e) => KoltukEkraninaGec();
 
             var pnlAltSecim = new Panel { Dock = DockStyle.Bottom, Height = 70, BackColor = Color.White };
@@ -798,10 +795,7 @@ namespace AkilliSinemaBiletSistemi
             grvBiletler.OptionsView.EnableAppearanceEvenRow = true;
             grvBiletler.Appearance.EvenRow.BackColor = Color.FromArgb(248, 250, 252);
             grvBiletler.Appearance.EvenRow.Options.UseBackColor = true;
-            grvBiletler.Appearance.HeaderPanel.BackColor = Koyu;
-            grvBiletler.Appearance.HeaderPanel.ForeColor = Color.White;
-            grvBiletler.Appearance.HeaderPanel.Options.UseBackColor = true;
-            grvBiletler.Appearance.HeaderPanel.Options.UseForeColor = true;
+            BaslikStiliUygula(grvBiletler);
 
             var pnlArama = new Panel { Dock = DockStyle.Top, Height = 80, BackColor = Color.White };
             var lblArama = new LabelControl { Text = "Biletlerinizi görmek için e-posta adresinizi girin", Location = new Point(16, 12) };
@@ -878,6 +872,13 @@ namespace AkilliSinemaBiletSistemi
                 }
                 EtiketleriDuzenle(c);
             }
+        }
+        private static void BaslikStiliUygula(GridView gv)
+        {
+            gv.Appearance.HeaderPanel.Font = new Font("Segoe UI", 9.5F, FontStyle.Bold);
+            gv.Appearance.HeaderPanel.Options.UseFont = true;
+            gv.Appearance.HeaderPanel.ForeColor = Koyu;
+            gv.Appearance.HeaderPanel.Options.UseForeColor = true;
         }
 
         private void ChipleriOlustur<T>(FlowLayoutPanel panel, IEnumerable<T> ogeler,
