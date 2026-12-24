@@ -161,9 +161,10 @@ namespace AkilliSinemaBiletSistemi
             BiletlerimiKur();
 
             pnlIcerik.Controls.AddRange(new Control[] { pnlBiletler, pnlSonuc, pnlOdeme, pnlKoltuk, pnlSecim });
-          
-            Controls.Add(pnlAdim);
 
+            Controls.Add(pnlIcerik);
+            Controls.Add(pnlUst);
+      
             EtiketleriDuzenle(this);
             EkraniGoster(pnlSecim);
         }
