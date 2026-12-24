@@ -18,20 +18,13 @@ using System.Linq;
 using System.Net.Http;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using static AkilliSinemaBiletSistemi.Arayuz.Tema;
+using AkilliSinemaBiletSistemi.Ekranlar;
 
 namespace AkilliSinemaBiletSistemi
 {
     public partial class AkilliSinemaBiletSistemi : Form
     {
-        // Renk paleti
-        private static readonly Color Koyu = Color.FromArgb(30, 41, 59);
-        private static readonly Color Zemin = Color.FromArgb(241, 245, 249);
-        private static readonly Color BosKoltuk = Color.FromArgb(134, 239, 172);
-        private static readonly Color SeciliKoltuk = Color.FromArgb(59, 130, 246);
-        private static readonly Color DoluKoltuk = Color.FromArgb(156, 163, 175);
-        private static readonly Color Vurgu = Color.FromArgb(37, 99, 235);
-        private static readonly Color Soluk = Color.FromArgb(148, 163, 184);
-
         private const int KoltukBoyutu = 44;
         private const int KoltukAralik = 8;
 
@@ -50,14 +43,15 @@ namespace AkilliSinemaBiletSistemi
         private string _sonEposta = string.Empty;
         private bool _kartFormatliyor;
 
-        private Panel pnlUst, pnlAdim, pnlIcerik, pnlSecim, pnlKoltuk, pnlOdeme, pnlSonuc, pnlBiletler, pnlHarita;
+        private Panel pnlUst, pnlIcerik, pnlSecim, pnlKoltuk, pnlOdeme, pnlSonuc, pnlHarita;
         private FlowLayoutPanel pnlSehirChip, pnlSinemaChip, pnlTurChip, pnlSalonChip;
-        private GridControl grdSeanslar, grdBiletler;
-        private GridView grvSeanslar, grvBiletler;
-        private LabelControl lblBaslik, lblOzet, lblOdemeOzet, lblSonuc, lblAdim1, lblAdim2, lblAdim3;
+        private GridControl grdSeanslar;
+        private GridView grvSeanslar;
+        private LabelControl lblBaslik, lblOzet, lblOdemeOzet, lblSonuc;
         private DateEdit dtTarih;
-        private TextEdit txtAd, txtSoyad, txtEposta, txtKartSahibi, txtKartNo, txtSkt, txtCvv, txtAramaEposta;
+        private TextEdit txtAd, txtSoyad, txtEposta, txtKartSahibi, txtKartNo, txtSkt, txtCvv;
         private PictureBox picPoster;
+        private BiletlerimEkrani ekrBiletlerim;
 
         public AkilliSinemaBiletSistemi()
         {
@@ -110,13 +104,7 @@ namespace AkilliSinemaBiletSistemi
             btnSeanslar.Click += (s, e) => EkraniGoster(pnlSecim);
 
             var btnBiletlerim = IkincilButon("Biletlerim", new Point(530, 19), new Size(100, 32));
-            btnBiletlerim.Click += (s, e) =>
-            {
-                txtAramaEposta.Text = _sonEposta;
-                EkraniGoster(pnlBiletler);
-                if (_sonEposta.Length > 0)
-                    BiletleriYukle();
-            };
+            btnBiletlerim.Click += (s, e) => BiletlerimiAc();
 
             var lblTarih = new LabelControl
             {
@@ -152,15 +140,14 @@ namespace AkilliSinemaBiletSistemi
             pnlKoltuk = new Panel { Dock = DockStyle.Fill, Visible = false };
             pnlOdeme = new Panel { Dock = DockStyle.Fill, Visible = false };
             pnlSonuc = new Panel { Dock = DockStyle.Fill, Visible = false };
-            pnlBiletler = new Panel { Dock = DockStyle.Fill, Visible = false };
+            ekrBiletlerim = new BiletlerimEkrani(_biletRepo);
 
             SecimEkraniniKur();
             KoltukEkraniniKur();
             OdemeEkraniniKur();
             SonucEkraniniKur();
-            BiletlerimiKur();
-
-            pnlIcerik.Controls.AddRange(new Control[] { pnlBiletler, pnlSonuc, pnlOdeme, pnlKoltuk, pnlSecim });
+            
+            pnlIcerik.Controls.AddRange(new Control[] { ekrBiletlerim, pnlSonuc, pnlOdeme, pnlKoltuk, pnlSecim });
 
             Controls.Add(pnlIcerik);
             Controls.Add(pnlUst);
@@ -169,13 +156,19 @@ namespace AkilliSinemaBiletSistemi
             EkraniGoster(pnlSecim);
         }
 
-        private void EkraniGoster(Panel hedef)
+        private void EkraniGoster(Control hedef)
         {
             foreach (Control c in pnlIcerik.Controls)
-            {
-                if (c is Panel p)
-                    p.Visible = p == hedef;
-            }
+                c.Visible = c == hedef;
+
+            if (hedef is EkranTabani ekran)
+                ekran.EkranAcildi();
+        }
+
+        private void BiletlerimiAc()
+        {
+            ekrBiletlerim.EpostaAyarla(_sonEposta);
+            EkraniGoster(ekrBiletlerim);
         }
 
         // ---------- 1. Seans seçimi ----------
@@ -783,91 +776,11 @@ namespace AkilliSinemaBiletSistemi
             btnYeni.Click += (s, e) => SecimEkranina();
 
             var btnBiletlerim = IkincilButon("Biletlerimi göster", new Point(220, 240), new Size(200, 44));
-            btnBiletlerim.Click += (s, e) =>
-            {
-                txtAramaEposta.Text = _sonEposta;
-                EkraniGoster(pnlBiletler);
-                BiletleriYukle();
-            };
+            btnBiletlerim.Click += (s, e) => BiletlerimiAc();
 
             pnlSonuc.Controls.AddRange(new Control[] { lblSonucBaslik, lblSonuc, btnYeni, btnBiletlerim });
         }
 
-        // ---------- 7. Biletlerim ----------
-
-        private void BiletlerimiKur()
-        {
-            grdBiletler = new GridControl { Dock = DockStyle.Fill };
-            grvBiletler = new GridView(grdBiletler);
-            grdBiletler.MainView = grvBiletler;
-            grvBiletler.OptionsBehavior.Editable = false;
-            grvBiletler.OptionsView.ShowGroupPanel = false;
-            grvBiletler.OptionsView.EnableAppearanceEvenRow = true;
-            grvBiletler.Appearance.EvenRow.BackColor = Color.FromArgb(248, 250, 252);
-            grvBiletler.Appearance.EvenRow.Options.UseBackColor = true;
-            BaslikStiliUygula(grvBiletler);
-
-            var pnlArama = new Panel { Dock = DockStyle.Top, Height = 80, BackColor = Color.White };
-            var lblArama = new LabelControl { Text = "Biletlerinizi görmek için e-posta adresinizi girin", Location = new Point(16, 12) };
-            txtAramaEposta = GirisOlustur(new Point(16, 36), 320);
-
-            var btnAra = BirincilButon("Biletlerimi Göster", new Point(350, 32), new Size(200, 34));
-            btnAra.Click += (s, e) => BiletleriYukle();
-
-            pnlArama.Controls.AddRange(new Control[] { lblArama, txtAramaEposta, btnAra });
-
-            pnlBiletler.Controls.Add(grdBiletler);
-            pnlBiletler.Controls.Add(pnlArama);
-        }
-
-        private void BiletleriYukle()
-        {
-            string eposta = txtAramaEposta.Text.Trim();
-            if (!eposta.Contains("@"))
-            {
-                XtraMessageBox.Show("Geçerli bir e-posta adresi girin.");
-                return;
-            }
-
-            try
-            {
-                var liste = _biletRepo.BiletleriGetir(eposta);
-                grdBiletler.DataSource = liste;
-
-                if (liste.Count == 0)
-                {
-                    XtraMessageBox.Show("Bu e-postaya ait bilet bulunamadı.");
-                    return;
-                }
-
-                BiletGridiniAyarla();
-            }
-            catch (Exception ex)
-            {
-                XtraMessageBox.Show("Biletler yüklenemedi: " + ex.Message);
-            }
-        }
-
-        private void BiletGridiniAyarla()
-        {
-            if (grvBiletler.Columns.Count == 0)
-                return;
-
-            grvBiletler.Columns["BiletId"].Visible = false;
-            grvBiletler.Columns["FilmAd"].Caption = "Film";
-            grvBiletler.Columns["SalonAd"].Caption = "Salon";
-            grvBiletler.Columns["BaslangicZamani"].Caption = "Seans";
-            grvBiletler.Columns["BaslangicZamani"].DisplayFormat.FormatType = FormatType.DateTime;
-            grvBiletler.Columns["BaslangicZamani"].DisplayFormat.FormatString = "dd.MM.yyyy HH:mm";
-            grvBiletler.Columns["Koltuk"].Caption = "Koltuk";
-            grvBiletler.Columns["Fiyat"].Caption = "Fiyat (TL)";
-            grvBiletler.Columns["Fiyat"].DisplayFormat.FormatType = FormatType.Numeric;
-            grvBiletler.Columns["Fiyat"].DisplayFormat.FormatString = "N2";
-            grvBiletler.Columns["SatisZamani"].Caption = "Satın alma";
-            grvBiletler.Columns["SatisZamani"].DisplayFormat.FormatType = FormatType.DateTime;
-            grvBiletler.Columns["SatisZamani"].DisplayFormat.FormatString = "dd.MM.yyyy HH:mm";
-            grvBiletler.BestFitColumns();
-        }
 
         // ---------- Ortak yardımcılar ----------
 
@@ -882,13 +795,6 @@ namespace AkilliSinemaBiletSistemi
                 }
                 EtiketleriDuzenle(c);
             }
-        }
-        private static void BaslikStiliUygula(GridView gv)
-        {
-            gv.Appearance.HeaderPanel.Font = new Font("Segoe UI", 9.5F, FontStyle.Bold);
-            gv.Appearance.HeaderPanel.Options.UseFont = true;
-            gv.Appearance.HeaderPanel.ForeColor = Koyu;
-            gv.Appearance.HeaderPanel.Options.UseForeColor = true;
         }
 
         private void ChipleriOlustur<T>(FlowLayoutPanel panel, IEnumerable<T> ogeler,
@@ -944,33 +850,6 @@ namespace AkilliSinemaBiletSistemi
                 WrapContents = false,
                 BackColor = Color.White
             };
-        }
-
-        private static TextEdit GirisOlustur(Point konum, int genislik)
-        {
-            return new TextEdit { Location = konum, Size = new Size(genislik, 26) };
-        }
-
-        private static SimpleButton BirincilButon(string metin, Point konum, Size boyut)
-        {
-            var btn = new SimpleButton { Text = metin, Location = konum, Size = boyut };
-            btn.Appearance.BackColor = Vurgu;
-            btn.Appearance.ForeColor = Color.White;
-            btn.Appearance.Options.UseBackColor = true;
-            btn.Appearance.Options.UseForeColor = true;
-            btn.Appearance.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
-            btn.Appearance.Options.UseFont = true;
-            return btn;
-        }
-
-        private static SimpleButton IkincilButon(string metin, Point konum, Size boyut)
-        {
-            var btn = new SimpleButton { Text = metin, Location = konum, Size = boyut };
-            btn.Appearance.BackColor = Color.White;
-            btn.Appearance.ForeColor = Koyu;
-            btn.Appearance.Options.UseBackColor = true;
-            btn.Appearance.Options.UseForeColor = true;
-            return btn;
         }
     }
 }
