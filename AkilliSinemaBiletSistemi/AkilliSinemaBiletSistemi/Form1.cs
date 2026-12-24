@@ -12,7 +12,6 @@ using SinemaCekirdek.Veritabani;
 using System;
 using System.Collections.Generic;
 using System.Drawing;
-using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
@@ -31,7 +30,6 @@ namespace AkilliSinemaBiletSistemi
         private readonly KatalogRepository _katalog;
         private readonly SeansRepository _seansRepo;
         private readonly BiletRepository _biletRepo;
-        private readonly IOdemeServisi _odemeServisi = new SimulasyonOdemeServisi();
         private readonly DXErrorProvider _hata = new DXErrorProvider();
 
         private readonly HashSet<int> _secili = new HashSet<int>();
@@ -41,17 +39,17 @@ namespace AkilliSinemaBiletSistemi
         private string _secilenTur;
         private string _secilenSalon;
         private string _sonEposta = string.Empty;
-        private bool _kartFormatliyor;
 
-        private Panel pnlUst, pnlIcerik, pnlSecim, pnlKoltuk, pnlOdeme, pnlSonuc, pnlHarita;
+        private Panel pnlUst, pnlIcerik, pnlSecim, pnlKoltuk, pnlSonuc, pnlHarita;
         private FlowLayoutPanel pnlSehirChip, pnlSinemaChip, pnlTurChip, pnlSalonChip;
         private GridControl grdSeanslar;
         private GridView grvSeanslar;
-        private LabelControl lblBaslik, lblOzet, lblOdemeOzet, lblSonuc;
+        private LabelControl lblBaslik, lblOzet, lblSonuc;
         private DateEdit dtTarih;
-        private TextEdit txtAd, txtSoyad, txtEposta, txtKartSahibi, txtKartNo, txtSkt, txtCvv;
+        private TextEdit txtAd, txtSoyad, txtEposta;
         private PictureBox picPoster;
         private BiletlerimEkrani ekrBiletlerim;
+        private OdemeEkrani ekrOdeme;
 
         public AkilliSinemaBiletSistemi()
         {
@@ -138,16 +136,19 @@ namespace AkilliSinemaBiletSistemi
             pnlIcerik = new Panel { Dock = DockStyle.Fill, Padding = new Padding(20) };
             pnlSecim = new Panel { Dock = DockStyle.Fill, Visible = false };
             pnlKoltuk = new Panel { Dock = DockStyle.Fill, Visible = false };
-            pnlOdeme = new Panel { Dock = DockStyle.Fill, Visible = false };
             pnlSonuc = new Panel { Dock = DockStyle.Fill, Visible = false };
             ekrBiletlerim = new BiletlerimEkrani(_biletRepo);
 
+            ekrOdeme = new OdemeEkrani(new SimulasyonOdemeServisi(), _biletRepo);
+            ekrOdeme.GeriIstendi += (s, e) => EkraniGoster(pnlKoltuk);
+            ekrOdeme.KoltukDolu += (s, e) => KoltukDolduysaYenile();
+            ekrOdeme.OdemeTamamlandi += (s, e) => OdemeTamamlandi(e);
+
             SecimEkraniniKur();
             KoltukEkraniniKur();
-            OdemeEkraniniKur();
             SonucEkraniniKur();
             
-            pnlIcerik.Controls.AddRange(new Control[] { ekrBiletlerim, pnlSonuc, pnlOdeme, pnlKoltuk, pnlSecim });
+            pnlIcerik.Controls.AddRange(new Control[] { ekrBiletlerim, pnlSonuc, ekrOdeme, pnlKoltuk, pnlSecim });
 
             Controls.Add(pnlIcerik);
             Controls.Add(pnlUst);
@@ -527,85 +528,7 @@ namespace AkilliSinemaBiletSistemi
             EkraniGoster(pnlSecim);
         }
 
-        private void KoltukEkranaDon()
-        {
-            EkraniGoster(pnlKoltuk);
-        }
-
         // ---------- 3. Ödeme ----------
-
-        private void OdemeEkraniniKur()
-        {
-            var lblOdemeBaslik = new LabelControl { Text = "Ödeme", Location = new Point(0, 0) };
-            lblOdemeBaslik.Appearance.Font = new Font("Segoe UI", 14F, FontStyle.Bold);
-
-            var pnlKart = new Panel
-            {
-                Location = new Point(0, 50),
-                Size = new Size(460, 380),
-                BackColor = Color.White,
-                BorderStyle = BorderStyle.FixedSingle
-            };
-
-            var lblKartBaslik = new LabelControl { Text = "Kart Bilgileri (simülasyon)", Location = new Point(20, 16) };
-            lblKartBaslik.Appearance.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
-
-            var lblSahip = new LabelControl { Text = "Kart Sahibi", Location = new Point(20, 56) };
-            txtKartSahibi = GirisOlustur(new Point(20, 78), 420);
-
-            var lblNo = new LabelControl { Text = "Kart Numarası", Location = new Point(20, 118) };
-            txtKartNo = GirisOlustur(new Point(20, 140), 420);
-            txtKartNo.Properties.MaxLength = 19;
-            txtKartNo.TextChanged += (s, e) => KartNoFormatla();
-
-            var lblSkt = new LabelControl { Text = "Son Kullanma (AA/YY)", Location = new Point(20, 180) };
-            txtSkt = GirisOlustur(new Point(20, 202), 200);
-            txtSkt.Properties.MaxLength = 5;
-            txtSkt.TextChanged += (s, e) => SktFormatla();
-
-            var lblCvv = new LabelControl { Text = "CVV", Location = new Point(240, 180) };
-            txtCvv = GirisOlustur(new Point(240, 202), 200);
-            txtCvv.Properties.MaxLength = 4;
-            txtCvv.Properties.PasswordChar = '*';
-
-            var lblGuvenlik = new LabelControl
-            {
-                Text = "Kart bilgileri kaydedilmez. Test kartı: 4000 0000 0000 0002 (reddedilir)\n" +
-                       "Onay testi için \"Test kartı üret\" butonunu kullanın.",
-                Location = new Point(20, 250),
-                AutoSizeMode = LabelAutoSizeMode.None,
-                Size = new Size(420, 40)
-            };
-            lblGuvenlik.Appearance.ForeColor = Color.FromArgb(100, 116, 139);
-
-            var btnTestKart = IkincilButon("Test kartı üret", new Point(20, 300), new Size(180, 30));
-            btnTestKart.Click += (s, e) =>
-            {
-                txtKartNo.Text = OdemeBilgisi.TestKartNumarasiUret();
-                txtSkt.Text = DateTime.Today.AddYears(3).ToString("MM/yy", CultureInfo.InvariantCulture);
-                txtCvv.Text = "123";
-            };
-
-            pnlKart.Controls.AddRange(new Control[]
-            {
-                lblKartBaslik, lblSahip, txtKartSahibi, lblNo, txtKartNo,
-                lblSkt, txtSkt, lblCvv, txtCvv, lblGuvenlik, btnTestKart
-            });
-
-            lblOdemeOzet = new LabelControl { Location = new Point(490, 50) };
-            lblOdemeOzet.Appearance.Font = new Font("Segoe UI", 11F, FontStyle.Bold);
-
-            var btnOdemeGeri = IkincilButon("Geri", new Point(0, 460), new Size(120, 42));
-            btnOdemeGeri.Click += (s, e) => KoltukEkranaDon();
-
-            var btnOde = BirincilButon("Öde", new Point(490, 460), new Size(200, 44));
-            btnOde.Click += (s, e) => OdemeYapTiklandi();
-
-            pnlOdeme.Controls.AddRange(new Control[]
-            {
-                lblOdemeBaslik, pnlKart, lblOdemeOzet, btnOdemeGeri, btnOde
-            });
-        }
 
         private void OdemeEkraninaGec()
         {
@@ -640,126 +563,27 @@ namespace AkilliSinemaBiletSistemi
             if (!gecerli)
                 return;
 
-            decimal toplam = _secili.Count * _secilenSeans.Fiyat;
-            lblOdemeOzet.Text =
-                $"Film: {_secilenSeans.FilmAd}\n" +
-                $"Seans: {_secilenSeans.BaslangicZamani:dd.MM.yyyy HH:mm}\n" +
-                $"Koltuk adedi: {_secili.Count}\n\n" +
-                $"Ödenecek tutar:\n{toplam:N2} TL";
-
-            txtKartSahibi.Text = string.Empty;
-            txtKartNo.Text = string.Empty;
-            txtSkt.Text = string.Empty;
-            txtCvv.Text = string.Empty;
-
-            EkraniGoster(pnlOdeme);
+            ekrOdeme.SiparisAyarla(new Siparis(_secilenSeans, _secili, txtAd.Text, txtSoyad.Text, txtEposta.Text));
+            EkraniGoster(ekrOdeme);
         }
 
-        private void OdemeYapTiklandi()
+        private void KoltukDolduysaYenile()
         {
-            _hata.ClearErrors();
+            _secili.Clear();
+            HaritayiYukle();
+            OzetGuncelle();
+            EkraniGoster(pnlKoltuk);
+        }
 
-            OdemeBilgisi bilgi;
-            try
-            {
-                bilgi = new OdemeBilgisi(txtKartSahibi.Text, txtKartNo.Text, txtSkt.Text, txtCvv.Text);
-            }
-            catch (ArgumentException ex)
-            {
-                KartHatasiGoster(ex.Message);
-                return;
-            }
-
-            decimal toplam = _secili.Count * _secilenSeans.Fiyat;
-            string ad = txtAd.Text.Trim();
-            string soyad = txtSoyad.Text.Trim();
-            string eposta = txtEposta.Text.Trim();
-
-            OdemeSonucu sonuc = _odemeServisi.Ode(bilgi, toplam);
-            if (!sonuc.Basarili)
-            {
-                XtraMessageBox.Show("Ödeme alınamadı: " + sonuc.Mesaj);
-                return;
-            }
-
-            try
-            {
-                _biletRepo.SatinAl(_secilenSeans.SeansId, _secili.ToList(), ad, soyad, eposta);
-            }
-            catch (KoltukDoluException ex)
-            {
-                _odemeServisi.Iade(sonuc.IslemNo);
-                XtraMessageBox.Show(ex.Message + " Ödemeniz iade edildi.");
-                _secili.Clear();
-                HaritayiYukle();
-                OzetGuncelle();
-                EkraniGoster(pnlKoltuk);
-                return;
-            }
-            catch (Exception ex)
-            {
-                _odemeServisi.Iade(sonuc.IslemNo);
-                XtraMessageBox.Show("Bilet kaydedilemedi, ödemeniz iade edildi: " + ex.Message);
-                return;
-            }
-
-            _sonEposta = eposta;
+        private void OdemeTamamlandi(OdemeTamamlandiEventArgs e)
+        {
+            _sonEposta = e.Eposta;
             lblSonuc.Text =
-                $"Ödeme alındı.\nİşlem no: {sonuc.IslemNo}\nKart: {bilgi.MaskeliNo}\n\n" +
+                $"Ödeme alındı.\nİşlem no: {e.IslemNo}\nKart: {e.MaskeliKart}\n\n" +
                 "Biletleriniz hazır. Tüm biletlerinizi \"Biletlerim\" bölümünden görebilirsiniz.";
 
             txtAd.Text = txtSoyad.Text = txtEposta.Text = string.Empty;
-            txtKartSahibi.Text = txtKartNo.Text = txtSkt.Text = txtCvv.Text = string.Empty;
-
             EkraniGoster(pnlSonuc);
-        }
-
-        private void KartHatasiGoster(string mesaj)
-        {
-            string kucuk = mesaj.ToLowerInvariant();
-
-            if (kucuk.Contains("kart sahibi"))
-                _hata.SetError(txtKartSahibi, mesaj);
-            else if (kucuk.Contains("numarası"))
-                _hata.SetError(txtKartNo, mesaj);
-            else if (kucuk.Contains("son kullanma"))
-                _hata.SetError(txtSkt, mesaj);
-            else if (kucuk.Contains("cvv"))
-                _hata.SetError(txtCvv, mesaj);
-            else
-                XtraMessageBox.Show(mesaj);
-        }
-
-        // Kart numarasını 4'lü gruplara böler: 4111 1111 1111 1111
-        private void KartNoFormatla()
-        {
-            if (_kartFormatliyor)
-                return;
-
-            _kartFormatliyor = true;
-            string rakam = new string(txtKartNo.Text.Where(char.IsDigit).Take(19).ToArray());
-            int grupSayisi = (rakam.Length + 3) / 4;
-            string biçimli = string.Join(" ", Enumerable.Range(0, grupSayisi)
-                .Select(i => rakam.Substring(i * 4, Math.Min(4, rakam.Length - i * 4))));
-
-            txtKartNo.Text = biçimli;
-            txtKartNo.SelectionStart = biçimli.Length;
-            _kartFormatliyor = false;
-        }
-
-        // Son kullanma alanına AA/YY biçimini kendiliğinden uygular.
-        private void SktFormatla()
-        {
-            if (_kartFormatliyor)
-                return;
-
-            _kartFormatliyor = true;
-            string rakam = new string(txtSkt.Text.Where(char.IsDigit).Take(4).ToArray());
-            string biçimli = rakam.Length > 2 ? rakam.Substring(0, 2) + "/" + rakam.Substring(2) : rakam;
-
-            txtSkt.Text = biçimli;
-            txtSkt.SelectionStart = biçimli.Length;
-            _kartFormatliyor = false;
         }
 
         // ---------- Satın alma sonucu ----------
@@ -780,7 +604,6 @@ namespace AkilliSinemaBiletSistemi
 
             pnlSonuc.Controls.AddRange(new Control[] { lblSonucBaslik, lblSonuc, btnYeni, btnBiletlerim });
         }
-
 
         // ---------- Ortak yardımcılar ----------
 
