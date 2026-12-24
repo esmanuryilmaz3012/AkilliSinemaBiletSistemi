@@ -133,6 +133,7 @@ namespace AkilliSinemaBiletSistemi
                 Size = new Size(180, 26),
                 Anchor = AnchorStyles.Top | AnchorStyles.Right
             };
+            pnlUst.Controls.Add(dtTarih);
             dtTarih.Properties.MinValue = DateTime.Today;
             dtTarih.Properties.MaxValue = DateTime.Today.AddDays(41);
             dtTarih.Properties.DisplayFormat.FormatType = FormatType.DateTime;
