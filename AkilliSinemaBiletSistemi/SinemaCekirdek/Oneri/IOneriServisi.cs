@@ -4,7 +4,7 @@ namespace SinemaCekirdek.Oneri
 {
     public interface IOneriServisi
     {
-        // Kullanıcının isteğine uyan seansları, verilen listenin içinden seçer.
-        Task<List<FilmOnerisi>> OnerAsync(string istek, List<SeansKaydi> seanslar);
+        // Sohbetin son mesajına cevap verir, önerileri yalnızca verilen seanslardan seçer.
+        Task<OneriCevabi> CevaplaAsync(List<SohbetMesaji> gecmis, List<SeansKaydi> seanslar);
     }
 }

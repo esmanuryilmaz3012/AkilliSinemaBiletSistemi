@@ -13,17 +13,20 @@ namespace SinemaCekirdek.Oneri
     {
         private const string Adres = "https://generativelanguage.googleapis.com/v1beta/interactions";
         private const int EnFazlaOneri = 3;
+        private const int EnFazlaGecmis = 10;
 
         // İlk model yoğunsa veya sınıra takılırsa sıradaki denenir.
         private static readonly string[] Modeller = { "gemini-3.5-flash-lite", "gemini-3.1-flash-lite" };
 
         private const string Talimat =
-            "Sen bir sinemanın film danışmanısın. Kullanıcının isteğine en uygun seansları yalnızca verilen " +
-            "listeden seç ve en fazla 3 tane öner, en uygun olanı ilk sıraya koy. Aynı filmi iki kez önerme. " +
-            "Kullanıcı gün, saat veya fiyat belirtirse ona uy. Tam uyan seans yoksa en yakın alternatifi öner " +
-            "ve istenen gün ya da saatte olmadığını nedende açıkça söyle. Her öneri için Türkçe, tek cümlelik, samimi bir neden yaz. Filmlerin konusunu " +
-            "bilmiyorsun, uydurma; yalnızca film adı, tür, saat ve fiyata dayan. " +
-            "İstek film veya sinemayla ilgili değilse ya da uygun seans yoksa boş liste döndür.";
+            "Sen bir sinemanın sevimli ve yardımsever film asistanısın. Kullanıcıya sen diye hitap et, Türkçe, samimi ve kısa " +
+            "konuş (en fazla 2-3 cümle, emoji ve biçimlendirme işareti kullanma). Uygun film sorulursa yalnızca " +
+            "verilen listeden en fazla 3 seans öner, en uygun olanı ilk sıraya koy, aynı filmi iki kez önerme. " +
+            "Kullanıcı gün, saat veya fiyat belirtirse ona uy. Tam uyan seans yoksa en yakın alternatifi öner ve " +
+            "farkı açıkça söyle. Her önerinin nedenini tek cümleyle yaz. Mesajda seans numarası söyleme, seans " +
+            "bilgileri zaten ayrıca gösteriliyor. Filmlerin konusunu bilmiyorsun, uydurma; yalnızca film adı, tür, " +
+            "saat ve fiyata dayan. İstek belirsizse kısa bir soru sor. Selamlaşma gibi öneri gerektirmeyen " +
+            "mesajlarda oneriler listesini boş bırak. Sinema dışındaki konularda yardım etme, kibarca filmlere dön.";
 
         private static readonly HttpClient Http = new HttpClient { Timeout = TimeSpan.FromSeconds(25) };
         private static readonly CultureInfo Turkce = new CultureInfo("tr-TR");
@@ -35,12 +38,12 @@ namespace SinemaCekirdek.Oneri
             _apiAnahtari = apiAnahtari;
         }
 
-        public async Task<List<FilmOnerisi>> OnerAsync(string istek, List<SeansKaydi> seanslar)
+        public async Task<OneriCevabi> CevaplaAsync(List<SohbetMesaji> gecmis, List<SeansKaydi> seanslar)
         {
             if (string.IsNullOrWhiteSpace(_apiAnahtari))
                 throw new OneriException("Gemini API anahtarı bulunamadı. User Secrets içine Gemini:ApiKey eklenmeli.");
 
-            string mesaj = MesajHazirla(istek, seanslar);
+            string mesaj = MesajHazirla(gecmis, seanslar);
 
             for (int i = 0; ; i++)
             {
@@ -57,8 +60,8 @@ namespace SinemaCekirdek.Oneri
             }
         }
 
-        // Seans listesini ve isteği modelin okuyacağı metne çevirir.
-        private static string MesajHazirla(string istek, List<SeansKaydi> seanslar)
+        // API önceki mesajları hatırlamaz, bu yüzden seanslarla birlikte sohbet geçmişi de her seferinde gönderilir.
+        private static string MesajHazirla(List<SohbetMesaji> gecmis, List<SeansKaydi> seanslar)
         {
             var metin = new StringBuilder();
             metin.AppendLine("Şu an: " + DateTime.Now.ToString("dd MMMM yyyy dddd HH:mm", Turkce));
@@ -66,11 +69,23 @@ namespace SinemaCekirdek.Oneri
 
             foreach (var s in seanslar)
                 metin.AppendLine($"{s.SeansId} | {s.FilmAd} | {s.Tur} | " +
-                                 $"{s.BaslangicZamani.ToString("dd MMMM dddd HH:mm", Turkce)} | {s.Fiyat:0} TL");
+                                 $"{GunBilgisi(s.BaslangicZamani)}{s.BaslangicZamani.ToString("dd MMMM dddd HH:mm", Turkce)} | " +
+                                 $"{s.Fiyat:0} TL");
 
             metin.AppendLine();
-            metin.AppendLine("KULLANICININ İSTEĞİ: " + istek.Trim());
+            metin.AppendLine("SOHBET (son mesaja cevap ver):");
+            foreach (var m in gecmis.TakeLast(EnFazlaGecmis))
+                metin.AppendLine((m.Kullanicidan ? "Kullanıcı: " : "Asistan: ") + m.Metin);
+
             return metin.ToString();
+        }
+
+        // Tarih hesabı modele bırakılmaz, yakın günler listede açıkça yazılır.
+        private static string GunBilgisi(DateTime zaman)
+        {
+            if (zaman.Date == DateTime.Today)
+                return "BUGÜN ";
+            return zaman.Date == DateTime.Today.AddDays(1) ? "YARIN " : string.Empty;
         }
 
         private async Task<string> GonderAsync(string model, string mesaj)
@@ -112,7 +127,7 @@ namespace SinemaCekirdek.Oneri
             }
         }
 
-        // Modelden { "oneriler": [ { "seansId": 1, "neden": "..." } ] } biçiminde cevap istenir.
+        // Modelden { "mesaj": "...", "oneriler": [ { "seansId": 1, "neden": "..." } ] } biçiminde cevap istenir.
         private static object CevapSemasi()
         {
             return new
@@ -120,6 +135,7 @@ namespace SinemaCekirdek.Oneri
                 type = "object",
                 properties = new
                 {
+                    mesaj = new { type = "string" },
                     oneriler = new
                     {
                         type = "array",
@@ -135,11 +151,11 @@ namespace SinemaCekirdek.Oneri
                         }
                     }
                 },
-                required = new[] { "oneriler" }
+                required = new[] { "mesaj", "oneriler" }
             };
         }
 
-        private static List<FilmOnerisi> CevabiCoz(string cevap, List<SeansKaydi> seanslar)
+        private static OneriCevabi CevabiCoz(string cevap, List<SeansKaydi> seanslar)
         {
             try
             {
@@ -163,7 +179,8 @@ namespace SinemaCekirdek.Oneri
                     oneriler.Add(new FilmOnerisi(seans, oge.GetProperty("neden").GetString() ?? string.Empty));
                 }
 
-                return oneriler.Take(EnFazlaOneri).ToList();
+                string mesaj = sonuc.RootElement.GetProperty("mesaj").GetString() ?? string.Empty;
+                return new OneriCevabi(mesaj, oneriler.Take(EnFazlaOneri).ToList());
             }
             catch (Exception ex) when (ex is JsonException or InvalidOperationException or
                                        KeyNotFoundException or FormatException or IndexOutOfRangeException)

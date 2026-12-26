@@ -19,6 +19,7 @@ using System.Net.Http;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using static AkilliSinemaBiletSistemi.Arayuz.Tema;
+using AkilliSinemaBiletSistemi.Arayuz;
 using AkilliSinemaBiletSistemi.Ekranlar;
 
 namespace AkilliSinemaBiletSistemi
@@ -55,7 +56,7 @@ namespace AkilliSinemaBiletSistemi
         private BiletlerimEkrani ekrBiletlerim;
         private OdemeEkrani ekrOdeme;
         private FilmYonetimEkrani ekrFilmler;
-        private OneriEkrani ekrOneri;
+        private SohbetPaneli pnlSohbet;
 
         public AkilliSinemaBiletSistemi()
         {
@@ -105,16 +106,13 @@ namespace AkilliSinemaBiletSistemi
             lblAltBaslik.Appearance.ForeColor = Color.FromArgb(203, 213, 225);
             lblAltBaslik.Appearance.Options.UseForeColor = true;
 
-            var btnSeanslar = IkincilButon("Seanslar", new Point(320, 19), new Size(90, 32));
+            var btnSeanslar = IkincilButon("Seanslar", new Point(420, 19), new Size(100, 32));
             btnSeanslar.Click += (s, e) => EkraniGoster(pnlSecim);
 
-            var btnBiletlerim = IkincilButon("Biletlerim", new Point(530, 19), new Size(90, 32));
+            var btnBiletlerim = IkincilButon("Biletlerim", new Point(530, 19), new Size(100, 32));
             btnBiletlerim.Click += (s, e) => BiletlerimiAc();
 
-            var btnOneri = IkincilButon("Film Önerisi", new Point(420, 19), new Size(100, 32));
-            btnOneri.Click += (s, e) => OneriEkraniniAc();
-
-            var btnFilmler = IkincilButon("Film Yönetimi", new Point(630, 19), new Size(120, 32));
+            var btnFilmler = IkincilButon("Film Yönetimi", new Point(640, 19), new Size(120, 32));
             btnFilmler.Click += (s, e) => EkraniGoster(ekrFilmler);
 
             var lblTarih = new LabelControl
@@ -143,7 +141,7 @@ namespace AkilliSinemaBiletSistemi
 
             pnlUst.Controls.Add(lblTarih);
             pnlUst.Controls.Add(dtTarih);
-            pnlUst.Controls.AddRange(new Control[] { lblUst, lblAltBaslik, btnSeanslar, btnOneri, btnBiletlerim, btnFilmler });
+            pnlUst.Controls.AddRange(new Control[] { lblUst, lblAltBaslik, btnSeanslar, btnBiletlerim, btnFilmler });
 
             // İçerik ekranları
             pnlIcerik = new Panel { Dock = DockStyle.Fill, Padding = new Padding(20) };
@@ -160,20 +158,43 @@ namespace AkilliSinemaBiletSistemi
             ekrFilmler = new FilmYonetimEkrani(_filmRepo);
             ekrFilmler.FilmlerDegisti += (s, e) => _filmlerDegisti = true;
 
-            ekrOneri = new OneriEkrani(new GeminiOneriServisi(Ayarlar.GeminiAnahtari()));
-            ekrOneri.SeansSecildi += (s, e) => KoltukEkraninaGec(e.Seans);
-
             SecimEkraniniKur();
             KoltukEkraniniKur();
             SonucEkraniniKur();
             
-            pnlIcerik.Controls.AddRange(new Control[] { ekrOneri, ekrFilmler, ekrBiletlerim, pnlSonuc, ekrOdeme, pnlKoltuk, pnlSecim });
+            pnlIcerik.Controls.AddRange(new Control[] { ekrFilmler, ekrBiletlerim, pnlSonuc, ekrOdeme, pnlKoltuk, pnlSecim });
 
             Controls.Add(pnlIcerik);
             Controls.Add(pnlUst);
       
             EtiketleriDuzenle(this);
+            SohbetiKur();
             EkraniGoster(pnlSecim);
+        }
+
+        // Sağ alt köşedeki asistan ikonu ve ona basınca açılan sohbet, bütün ekranların üstünde durur.
+        private void SohbetiKur()
+        {
+            var ikon = new AsistanIkonu(64, true) { Anchor = AnchorStyles.Bottom | AnchorStyles.Right };
+            ikon.Location = new Point(ClientSize.Width - 96, ClientSize.Height - 90);
+
+            pnlSohbet = new SohbetPaneli(new GeminiOneriServisi(Ayarlar.GeminiAnahtari()), _katalog)
+            {
+                Anchor = AnchorStyles.Bottom | AnchorStyles.Right
+            };
+            pnlSohbet.Location = new Point(ClientSize.Width - pnlSohbet.Width - 32, ikon.Top - pnlSohbet.Height - 10);
+
+            ikon.Click += (s, e) => pnlSohbet.AcKapat();
+            pnlSohbet.SeansSecildi += (s, e) =>
+            {
+                pnlSohbet.Visible = false;
+                KoltukEkraninaGec(e.Seans);
+            };
+
+            Controls.Add(ikon);
+            Controls.Add(pnlSohbet);
+            ikon.BringToFront();
+            pnlSohbet.BringToFront();
         }
 
         private void EkraniGoster(Control hedef)
@@ -191,30 +212,6 @@ namespace AkilliSinemaBiletSistemi
         {
             ekrBiletlerim.EpostaAyarla(_sonEposta);
             EkraniGoster(ekrBiletlerim);
-        }
-
-        // Seçili sinemanın 7 gün içindeki boş seanslarını öneri ekranına verir.
-        private void OneriEkraniniAc()
-        {
-            if (_secilenSinema == null)
-            {
-                XtraMessageBox.Show("Lütfen önce bir sinema seçin.");
-                return;
-            }
-
-            try
-            {
-                var seanslar = _katalog.YaklasanSeanslariGetir(_secilenSinema.SinemaId)
-                    .Where(s => s.BosKoltuk > 0 && s.BaslangicZamani < DateTime.Today.AddDays(7))
-                    .ToList();
-
-                ekrOneri.SeanslariAyarla(_secilenSinema.Ad, seanslar);
-                EkraniGoster(ekrOneri);
-            }
-            catch (Exception ex)
-            {
-                XtraMessageBox.Show("Seanslar yüklenemedi: " + ex.Message);
-            }
         }
 
         // ---------- 1. Seans seçimi ----------
@@ -284,6 +281,7 @@ namespace AkilliSinemaBiletSistemi
                 return;
 
             _secilenSinema = sinema;
+            pnlSohbet.SinemaAyarla(sinema);
             _secilenTur = null;
             _secilenSalon = null;
 
