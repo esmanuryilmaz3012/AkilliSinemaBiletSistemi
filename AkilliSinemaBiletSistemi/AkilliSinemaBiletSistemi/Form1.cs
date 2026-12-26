@@ -30,11 +30,14 @@ namespace AkilliSinemaBiletSistemi
         private readonly KatalogRepository _katalog;
         private readonly SeansRepository _seansRepo;
         private readonly BiletRepository _biletRepo;
+        private readonly FilmRepository _filmRepo;
         private readonly DXErrorProvider _hata = new DXErrorProvider();
 
         private readonly HashSet<int> _secili = new HashSet<int>();
         private readonly Dictionary<int, SimpleButton> _koltukButonlari = new Dictionary<int, SimpleButton>();
         private SeansKaydi _secilenSeans;
+        private Sinema _secilenSinema;
+        private bool _filmlerDegisti;
         private List<SeansKaydi> _tumSeanslar = new List<SeansKaydi>();
         private string _secilenTur;
         private string _secilenSalon;
@@ -50,6 +53,7 @@ namespace AkilliSinemaBiletSistemi
         private PictureBox picPoster;
         private BiletlerimEkrani ekrBiletlerim;
         private OdemeEkrani ekrOdeme;
+        private FilmYonetimEkrani ekrFilmler;
 
         public AkilliSinemaBiletSistemi()
         {
@@ -60,6 +64,7 @@ namespace AkilliSinemaBiletSistemi
             _katalog = new KatalogRepository(veritabani);
             _seansRepo = new SeansRepository(veritabani);
             _biletRepo = new BiletRepository(veritabani);
+            _filmRepo = new FilmRepository(veritabani);
 
             ArayuzuOlustur();
         }
@@ -104,6 +109,9 @@ namespace AkilliSinemaBiletSistemi
             var btnBiletlerim = IkincilButon("Biletlerim", new Point(530, 19), new Size(100, 32));
             btnBiletlerim.Click += (s, e) => BiletlerimiAc();
 
+            var btnFilmler = IkincilButon("Film Yönetimi", new Point(640, 19), new Size(120, 32));
+            btnFilmler.Click += (s, e) => EkraniGoster(ekrFilmler);
+
             var lblTarih = new LabelControl
             {
                 Text = "Tarih",
@@ -130,7 +138,7 @@ namespace AkilliSinemaBiletSistemi
 
             pnlUst.Controls.Add(lblTarih);
             pnlUst.Controls.Add(dtTarih);
-            pnlUst.Controls.AddRange(new Control[] { lblUst, lblAltBaslik, btnSeanslar, btnBiletlerim });
+            pnlUst.Controls.AddRange(new Control[] { lblUst, lblAltBaslik, btnSeanslar, btnBiletlerim, btnFilmler });
 
             // İçerik ekranları
             pnlIcerik = new Panel { Dock = DockStyle.Fill, Padding = new Padding(20) };
@@ -144,11 +152,14 @@ namespace AkilliSinemaBiletSistemi
             ekrOdeme.KoltukDolu += (s, e) => KoltukDolduysaYenile();
             ekrOdeme.OdemeTamamlandi += (s, e) => OdemeTamamlandi(e);
 
+            ekrFilmler = new FilmYonetimEkrani(_filmRepo);
+            ekrFilmler.FilmlerDegisti += (s, e) => _filmlerDegisti = true;
+
             SecimEkraniniKur();
             KoltukEkraniniKur();
             SonucEkraniniKur();
             
-            pnlIcerik.Controls.AddRange(new Control[] { ekrBiletlerim, pnlSonuc, ekrOdeme, pnlKoltuk, pnlSecim });
+            pnlIcerik.Controls.AddRange(new Control[] { ekrFilmler, ekrBiletlerim, pnlSonuc, ekrOdeme, pnlKoltuk, pnlSecim });
 
             Controls.Add(pnlIcerik);
             Controls.Add(pnlUst);
@@ -164,6 +175,8 @@ namespace AkilliSinemaBiletSistemi
 
             if (hedef is EkranTabani ekran)
                 ekran.EkranAcildi();
+            else if (hedef == pnlSecim)
+                SeanslariYenile();
         }
 
         private void BiletlerimiAc()
@@ -235,6 +248,10 @@ namespace AkilliSinemaBiletSistemi
 
         private void SeanslariYukle(Sinema sinema)
         {
+            if (sinema == null)
+                return;
+
+            _secilenSinema = sinema;
             _secilenTur = null;
             _secilenSalon = null;
 
@@ -257,6 +274,36 @@ namespace AkilliSinemaBiletSistemi
             catch (Exception ex)
             {
                 XtraMessageBox.Show("Seanslar yüklenemedi: " + ex.Message);
+            }
+        }
+
+        // Filtreleri ve seçili satırı koruyarak seansları (boş koltuk sayılarını) tazeler.
+        private void SeanslariYenile()
+        {
+            if (_secilenSinema == null)
+                return;
+
+            if (_filmlerDegisti)
+            {
+                // Film adı veya türü değişmiş olabilir, filtreler de baştan kurulur.
+                _filmlerDegisti = false;
+                SeanslariYukle(_secilenSinema);
+                return;
+            }
+
+            try
+            {
+                var secili = grvSeanslar.GetFocusedRow() as SeansKaydi;
+                _tumSeanslar = _katalog.YaklasanSeanslariGetir(_secilenSinema.SinemaId);
+                FiltreyiUygula();
+
+                int satir = secili == null ? -1 : grvSeanslar.LocateByValue("SeansId", secili.SeansId);
+                if (satir >= 0)
+                    grvSeanslar.FocusedRowHandle = satir;
+            }
+            catch (Exception ex)
+            {
+                XtraMessageBox.Show("Seanslar yenilenemedi: " + ex.Message);
             }
         }
 
