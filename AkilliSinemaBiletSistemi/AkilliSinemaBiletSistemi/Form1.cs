@@ -8,6 +8,7 @@ using DevExpress.XtraGrid.Views.Grid;
 using SinemaCekirdek.Istisnalar;
 using SinemaCekirdek.Modeller;
 using SinemaCekirdek.Odeme;
+using SinemaCekirdek.Oneri;
 using SinemaCekirdek.Veritabani;
 using System;
 using System.Collections.Generic;
@@ -54,6 +55,7 @@ namespace AkilliSinemaBiletSistemi
         private BiletlerimEkrani ekrBiletlerim;
         private OdemeEkrani ekrOdeme;
         private FilmYonetimEkrani ekrFilmler;
+        private OneriEkrani ekrOneri;
 
         public AkilliSinemaBiletSistemi()
         {
@@ -103,13 +105,16 @@ namespace AkilliSinemaBiletSistemi
             lblAltBaslik.Appearance.ForeColor = Color.FromArgb(203, 213, 225);
             lblAltBaslik.Appearance.Options.UseForeColor = true;
 
-            var btnSeanslar = IkincilButon("Seanslar", new Point(420, 19), new Size(100, 32));
+            var btnSeanslar = IkincilButon("Seanslar", new Point(320, 19), new Size(90, 32));
             btnSeanslar.Click += (s, e) => EkraniGoster(pnlSecim);
 
-            var btnBiletlerim = IkincilButon("Biletlerim", new Point(530, 19), new Size(100, 32));
+            var btnBiletlerim = IkincilButon("Biletlerim", new Point(530, 19), new Size(90, 32));
             btnBiletlerim.Click += (s, e) => BiletlerimiAc();
 
-            var btnFilmler = IkincilButon("Film Yönetimi", new Point(640, 19), new Size(120, 32));
+            var btnOneri = IkincilButon("Film Önerisi", new Point(420, 19), new Size(100, 32));
+            btnOneri.Click += (s, e) => OneriEkraniniAc();
+
+            var btnFilmler = IkincilButon("Film Yönetimi", new Point(630, 19), new Size(120, 32));
             btnFilmler.Click += (s, e) => EkraniGoster(ekrFilmler);
 
             var lblTarih = new LabelControl
@@ -138,7 +143,7 @@ namespace AkilliSinemaBiletSistemi
 
             pnlUst.Controls.Add(lblTarih);
             pnlUst.Controls.Add(dtTarih);
-            pnlUst.Controls.AddRange(new Control[] { lblUst, lblAltBaslik, btnSeanslar, btnBiletlerim, btnFilmler });
+            pnlUst.Controls.AddRange(new Control[] { lblUst, lblAltBaslik, btnSeanslar, btnOneri, btnBiletlerim, btnFilmler });
 
             // İçerik ekranları
             pnlIcerik = new Panel { Dock = DockStyle.Fill, Padding = new Padding(20) };
@@ -155,11 +160,14 @@ namespace AkilliSinemaBiletSistemi
             ekrFilmler = new FilmYonetimEkrani(_filmRepo);
             ekrFilmler.FilmlerDegisti += (s, e) => _filmlerDegisti = true;
 
+            ekrOneri = new OneriEkrani(new GeminiOneriServisi(Ayarlar.GeminiAnahtari()));
+            ekrOneri.SeansSecildi += (s, e) => KoltukEkraninaGec(e.Seans);
+
             SecimEkraniniKur();
             KoltukEkraniniKur();
             SonucEkraniniKur();
             
-            pnlIcerik.Controls.AddRange(new Control[] { ekrFilmler, ekrBiletlerim, pnlSonuc, ekrOdeme, pnlKoltuk, pnlSecim });
+            pnlIcerik.Controls.AddRange(new Control[] { ekrOneri, ekrFilmler, ekrBiletlerim, pnlSonuc, ekrOdeme, pnlKoltuk, pnlSecim });
 
             Controls.Add(pnlIcerik);
             Controls.Add(pnlUst);
@@ -183,6 +191,30 @@ namespace AkilliSinemaBiletSistemi
         {
             ekrBiletlerim.EpostaAyarla(_sonEposta);
             EkraniGoster(ekrBiletlerim);
+        }
+
+        // Seçili sinemanın 7 gün içindeki boş seanslarını öneri ekranına verir.
+        private void OneriEkraniniAc()
+        {
+            if (_secilenSinema == null)
+            {
+                XtraMessageBox.Show("Lütfen önce bir sinema seçin.");
+                return;
+            }
+
+            try
+            {
+                var seanslar = _katalog.YaklasanSeanslariGetir(_secilenSinema.SinemaId)
+                    .Where(s => s.BosKoltuk > 0 && s.BaslangicZamani < DateTime.Today.AddDays(7))
+                    .ToList();
+
+                ekrOneri.SeanslariAyarla(_secilenSinema.Ad, seanslar);
+                EkraniGoster(ekrOneri);
+            }
+            catch (Exception ex)
+            {
+                XtraMessageBox.Show("Seanslar yüklenemedi: " + ex.Message);
+            }
         }
 
         // ---------- 1. Seans seçimi ----------
@@ -425,7 +457,11 @@ namespace AkilliSinemaBiletSistemi
 
         private void KoltukEkraninaGec()
         {
-            var secilen = grvSeanslar.GetFocusedRow() as SeansKaydi;
+            KoltukEkraninaGec(grvSeanslar.GetFocusedRow() as SeansKaydi);
+        }
+
+        private void KoltukEkraninaGec(SeansKaydi secilen)
+        {
             if (secilen == null)
             {
                 XtraMessageBox.Show("Lütfen önce bir seans seçin.");
