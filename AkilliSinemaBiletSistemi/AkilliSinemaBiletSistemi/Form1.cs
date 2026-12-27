@@ -40,13 +40,11 @@ namespace AkilliSinemaBiletSistemi
         private Sinema _secilenSinema;
         private bool _filmlerDegisti;
         private List<SeansKaydi> _tumSeanslar = new List<SeansKaydi>();
-        private string _secilenTur;
-        private string _secilenSalon;
         private Kullanici _kullanici;      // giriş yapılmadıysa null
         private Action _girisSonrasi;      // giriş tamamlanınca kalınan yerden devam etmek için
 
-        private Panel pnlUst, pnlIcerik, pnlSecim, pnlKoltuk, pnlSonuc, pnlHarita;
-        private FlowLayoutPanel pnlSehirChip, pnlSinemaChip, pnlTurChip, pnlSalonChip;
+        private Panel pnlUst, pnlIcerik, pnlSecim, pnlKoltuk, pnlSonuc, pnlHarita, pnlKoltuklar;
+        private ComboBoxEdit cmbSehir, cmbSinema, cmbTur, cmbSalon;
         private GridControl grdSeanslar;
         private GridView grvSeanslar;
         private LabelControl lblAltBaslik, lblBaslik, lblBiletSahibi, lblOzet, lblSonuc;
@@ -62,7 +60,7 @@ namespace AkilliSinemaBiletSistemi
         public AkilliSinemaBiletSistemi()
         {
             InitializeComponent();
-            UserLookAndFeel.Default.SetSkinStyle("Office 2019 Colorful");
+            UserLookAndFeel.Default.SetSkinStyle("WXI");
 
             var veritabani = new SinemaVeritabani(Veritabani.Baglanti.DizeAl());
             _katalog = new KatalogRepository(veritabani);
@@ -78,7 +76,7 @@ namespace AkilliSinemaBiletSistemi
         {
             try
             {
-                ChipleriOlustur(pnlSehirChip, _katalog.SehirleriGetir(), s => s.Ad, SinemalariYukle);
+                KutuyuDoldur(cmbSehir, _katalog.SehirleriGetir());
             }
             catch (Exception ex)
             {
@@ -108,13 +106,13 @@ namespace AkilliSinemaBiletSistemi
             lblAltBaslik.Appearance.ForeColor = Color.FromArgb(203, 213, 225);
             lblAltBaslik.Appearance.Options.UseForeColor = true;
 
-            var btnSeanslar = IkincilButon("Seanslar", new Point(320, 19), new Size(100, 32));
+            var btnSeanslar = MenuButonu("Seanslar", new Point(ClientSize.Width - 344, 19), new Size(100, 32));
             btnSeanslar.Click += (s, e) => EkraniGoster(pnlSecim);
 
-            var btnBiletlerim = IkincilButon("Biletlerim", new Point(430, 19), new Size(100, 32));
+            var btnBiletlerim = MenuButonu("Biletlerim", new Point(ClientSize.Width - 234, 19), new Size(100, 32));
             btnBiletlerim.Click += (s, e) => BiletlerimiAc();
 
-            btnGiris = IkincilButon("", new Point(540, 19), new Size(100, 32));
+            btnGiris = MenuButonu("", new Point(ClientSize.Width - 124, 19), new Size(100, 32));
             btnGiris.Click += (s, e) =>
             {
                 if (_kullanici == null)
@@ -123,35 +121,9 @@ namespace AkilliSinemaBiletSistemi
                     CikisYap();
             };
 
-            btnFilmler = IkincilButon("Film Yönetimi", new Point(650, 19), new Size(120, 32));
+            btnFilmler = MenuButonu("Film Yönetimi", new Point(ClientSize.Width - 474, 19), new Size(120, 32));
             btnFilmler.Click += (s, e) => FilmYonetiminiAc();
 
-            var lblTarih = new LabelControl
-            {
-                Text = "Tarih",
-                Location = new Point(ClientSize.Width - 204, 12),
-                Anchor = AnchorStyles.Top | AnchorStyles.Right
-            };
-            lblTarih.Appearance.ForeColor = Color.White;
-            lblTarih.Appearance.Options.UseForeColor = true;
-
-            dtTarih = new DateEdit
-            {
-                Location = new Point(ClientSize.Width - 204, 34),
-                Size = new Size(180, 26),
-                Anchor = AnchorStyles.Top | AnchorStyles.Right
-            };
-            dtTarih.Properties.MinValue = DateTime.Today;
-            dtTarih.Properties.MaxValue = DateTime.Today.AddDays(41);
-            dtTarih.Properties.DisplayFormat.FormatType = FormatType.DateTime;
-            dtTarih.Properties.DisplayFormat.FormatString = "dd MMMM yyyy dddd";
-            dtTarih.Properties.EditFormat.FormatType = FormatType.DateTime;
-            dtTarih.Properties.EditFormat.FormatString = "dd.MM.yyyy";
-            dtTarih.DateTime = DateTime.Today;  // olay bağlanmadan önce değer atanır
-            dtTarih.EditValueChanged += (s, e) => FiltreyiUygula();
-
-            pnlUst.Controls.Add(lblTarih);
-            pnlUst.Controls.Add(dtTarih);
             pnlUst.Controls.AddRange(new Control[] { lblUst, lblAltBaslik, btnSeanslar, btnBiletlerim, btnGiris, btnFilmler });
 
             // İçerik ekranları
@@ -284,20 +256,31 @@ namespace AkilliSinemaBiletSistemi
 
         private void SecimEkraniniKur()
         {
-            var pnlFiltre = new Panel { Dock = DockStyle.Top, Height = 260, BackColor = Color.White };
+            var pnlFiltre = new Panel { Dock = DockStyle.Top, Height = 88, BackColor = Color.White };
 
-            pnlSehirChip = ChipAlani(new Point(16, 30));
-            pnlSinemaChip = ChipAlani(new Point(16, 92));
-            pnlTurChip = ChipAlani(new Point(16, 154));
-            pnlSalonChip = ChipAlani(new Point(16, 216));
+            cmbSehir = FiltreEkle(pnlFiltre, "Şehir", 0, new ComboBoxEdit());
+            cmbSinema = FiltreEkle(pnlFiltre, "Sinema", 1, new ComboBoxEdit());
+            dtTarih = FiltreEkle(pnlFiltre, "Tarih", 2, new DateEdit());
+            cmbTur = FiltreEkle(pnlFiltre, "Tür", 3, new ComboBoxEdit());
+            cmbSalon = FiltreEkle(pnlFiltre, "Salon", 4, new ComboBoxEdit());
 
-            pnlFiltre.Controls.AddRange(new Control[]
-            {
-                new LabelControl { Text = "Şehir", Location = new Point(16, 8) }, pnlSehirChip,
-                new LabelControl { Text = "Sinema", Location = new Point(16, 70) }, pnlSinemaChip,
-                new LabelControl { Text = "Tür", Location = new Point(16, 132) }, pnlTurChip,
-                new LabelControl { Text = "Salon", Location = new Point(16, 194) }, pnlSalonChip
-            });
+            foreach (var kutu in new[] { cmbSehir, cmbSinema, cmbTur, cmbSalon })
+                kutu.Properties.TextEditStyle = TextEditStyles.DisableTextEditor;  // yalnızca listeden seçilir
+
+            dtTarih.Properties.MinValue = DateTime.Today;
+            dtTarih.Properties.MaxValue = DateTime.Today.AddDays(41);
+            dtTarih.Properties.Mask.UseMaskAsDisplayFormat = false;
+            dtTarih.Properties.DisplayFormat.FormatType = FormatType.DateTime;
+            dtTarih.Properties.DisplayFormat.FormatString = "dd MMMM dddd";
+            dtTarih.Properties.EditFormat.FormatType = FormatType.DateTime;
+            dtTarih.Properties.EditFormat.FormatString = "dd.MM.yyyy";
+            dtTarih.DateTime = DateTime.Today;  // olay bağlanmadan önce değer atanır
+
+            cmbSehir.SelectedIndexChanged += (s, e) => SinemalariYukle(cmbSehir.SelectedItem as Sehir);
+            cmbSinema.SelectedIndexChanged += (s, e) => SeanslariYukle(cmbSinema.SelectedItem as Sinema);
+            dtTarih.EditValueChanged += (s, e) => FiltreyiUygula();
+            cmbTur.SelectedIndexChanged += (s, e) => FiltreyiUygula();
+            cmbSalon.SelectedIndexChanged += (s, e) => FiltreyiUygula();
 
             grdSeanslar = new GridControl { Dock = DockStyle.Fill };
             grvSeanslar = new GridView(grdSeanslar);
@@ -311,7 +294,12 @@ namespace AkilliSinemaBiletSistemi
             grvSeanslar.Appearance.FocusedRow.ForeColor = Koyu;
             grvSeanslar.Appearance.FocusedRow.Options.UseBackColor = true;
             grvSeanslar.Appearance.FocusedRow.Options.UseForeColor = true;
-            BaslikStiliUygula(grvSeanslar);
+            TabloStiliUygula(grvSeanslar);
+            grvSeanslar.CustomDrawEmptyForeground += (s, e) =>
+            {
+                if (grvSeanslar.RowCount == 0)
+                    e.Appearance.DrawString(e.Cache, "Bu seçime uygun seans yok.", new Rectangle(20, 60, 400, 30));
+            };
             grvSeanslar.DoubleClick += (s, e) => KoltukEkraninaGec();
 
             var pnlAltSecim = new Panel { Dock = DockStyle.Bottom, Height = 70, BackColor = Color.White };
@@ -324,16 +312,38 @@ namespace AkilliSinemaBiletSistemi
             pnlSecim.Controls.Add(pnlFiltre);
         }
 
+        // Başlığı ve altındaki kutuyu filtre satırındaki sırasına yerleştirir.
+        private static T FiltreEkle<T>(Panel panel, string baslik, int sira, T kutu) where T : BaseEdit
+        {
+            const int genislik = 176, aralik = 12;
+            int x = 16 + sira * (genislik + aralik);
+
+            kutu.Location = new Point(x, 38);
+            kutu.Width = genislik;
+            kutu.Properties.Appearance.Font = new Font("Segoe UI", 10.5F);
+
+            panel.Controls.Add(new LabelControl { Text = baslik, Location = new Point(x, 14) });
+            panel.Controls.Add(kutu);
+            return kutu;
+        }
+
+        // Kutuyu doldurup ilk seçeneği seçer. Seçim olayı da böylece çalışır.
+        private static void KutuyuDoldur<T>(ComboBoxEdit kutu, List<T> ogeler)
+        {
+            kutu.EditValue = null;
+            kutu.Properties.Items.Clear();
+            kutu.Properties.Items.AddRange(ogeler);
+            kutu.SelectedIndex = ogeler.Count > 0 ? 0 : -1;
+        }
+
         private void SinemalariYukle(Sehir sehir)
         {
-            _tumSeanslar.Clear();
-            grdSeanslar.DataSource = null;
-            pnlTurChip.Controls.Clear();
-            pnlSalonChip.Controls.Clear();
+            if (sehir == null)
+                return;
 
             try
             {
-                ChipleriOlustur(pnlSinemaChip, _katalog.SinemalariGetir(sehir.SehirId), s => s.Ad, SeanslariYukle);
+                KutuyuDoldur(cmbSinema, _katalog.SinemalariGetir(sehir.SehirId));
             }
             catch (Exception ex)
             {
@@ -348,24 +358,22 @@ namespace AkilliSinemaBiletSistemi
 
             _secilenSinema = sinema;
             pnlSohbet.SinemaAyarla(sinema);
-            _secilenTur = null;
-            _secilenSalon = null;
 
             try
             {
                 _tumSeanslar = _katalog.YaklasanSeanslariGetir(sinema.SinemaId);
 
                 if (_tumSeanslar.Count > 0 &&
-    !_tumSeanslar.Any(s => s.BaslangicZamani.Date == dtTarih.DateTime.Date))
+                    !_tumSeanslar.Any(s => s.BaslangicZamani.Date == dtTarih.DateTime.Date))
                 {
                     dtTarih.DateTime = _tumSeanslar.Min(s => s.BaslangicZamani.Date);
                 }
 
-                var turler = new[] { "Tümü" }.Concat(_tumSeanslar.Select(s => s.Tur).Distinct().OrderBy(t => t));
-                ChipleriOlustur(pnlTurChip, turler, t => t, TurSecildi);
+                var turler = _tumSeanslar.Select(s => s.Tur).Distinct().OrderBy(t => t);
+                KutuyuDoldur(cmbTur, turler.Prepend("Tüm türler").ToList());
 
-                var salonlar = new[] { "Tümü" }.Concat(_tumSeanslar.Select(s => s.SalonAd).Distinct().OrderBy(a => a));
-                ChipleriOlustur(pnlSalonChip, salonlar, a => a, SalonSecildi);
+                var salonlar = _tumSeanslar.Select(s => s.SalonAd).Distinct().OrderBy(a => a);
+                KutuyuDoldur(cmbSalon, salonlar.Prepend("Tüm salonlar").ToList());
             }
             catch (Exception ex)
             {
@@ -403,29 +411,21 @@ namespace AkilliSinemaBiletSistemi
             }
         }
 
-        private void TurSecildi(string tur)
-        {
-            _secilenTur = tur == "Tümü" ? null : tur;
-            FiltreyiUygula();
-        }
-
-        private void SalonSecildi(string salon)
-        {
-            _secilenSalon = salon == "Tümü" ? null : salon;
-            FiltreyiUygula();
-        }
-
         private void FiltreyiUygula()
         {
             if (dtTarih.EditValue == null)
                 dtTarih.DateTime = DateTime.Today;
 
             var secilenGun = dtTarih.DateTime.Date;
-            
+
+            // İlk seçenek "Tüm türler" / "Tüm salonlar" olduğu için filtre sayılmaz.
+            string tur = cmbTur.SelectedIndex > 0 ? cmbTur.Text : null;
+            string salon = cmbSalon.SelectedIndex > 0 ? cmbSalon.Text : null;
+
             grdSeanslar.DataSource = _tumSeanslar
                 .Where(s => s.BaslangicZamani.Date == secilenGun)
-                .Where(s => _secilenTur == null || s.Tur == _secilenTur)
-                .Where(s => _secilenSalon == null || s.SalonAd == _secilenSalon)
+                .Where(s => tur == null || s.Tur == tur)
+                .Where(s => salon == null || s.SalonAd == salon)
                 .ToList();
 
             SeansGridiniAyarla();
@@ -442,9 +442,9 @@ namespace AkilliSinemaBiletSistemi
             grvSeanslar.Columns["FilmAd"].Caption = "Film";
             grvSeanslar.Columns["Tur"].Caption = "Tür";
             grvSeanslar.Columns["SalonAd"].Caption = "Salon";
-            grvSeanslar.Columns["BaslangicZamani"].Caption = "Başlangıç";
+            grvSeanslar.Columns["BaslangicZamani"].Caption = "Saat";
             grvSeanslar.Columns["BaslangicZamani"].DisplayFormat.FormatType = FormatType.DateTime;
-            grvSeanslar.Columns["BaslangicZamani"].DisplayFormat.FormatString = "dd.MM.yyyy HH:mm";
+            grvSeanslar.Columns["BaslangicZamani"].DisplayFormat.FormatString = "HH:mm";
             grvSeanslar.Columns["Fiyat"].Caption = "Fiyat (TL)";
             grvSeanslar.Columns["Fiyat"].DisplayFormat.FormatType = FormatType.Numeric;
             grvSeanslar.Columns["Fiyat"].DisplayFormat.FormatString = "N2";
@@ -456,16 +456,16 @@ namespace AkilliSinemaBiletSistemi
 
         private void KoltukEkraniniKur()
         {
-            lblBaslik = new LabelControl { Location = new Point(0, 0) };
+            var pnlBaslik = new Panel { Dock = DockStyle.Top, Height = 44 };
+            lblBaslik = new LabelControl { Location = new Point(0, 8) };
             lblBaslik.Appearance.Font = new Font("Segoe UI", 12F, FontStyle.Bold);
+            pnlBaslik.Controls.Add(lblBaslik);
 
-            pnlHarita = new Panel
-            {
-                Location = new Point(0, 44),
-                Size = new Size(640, 440),
-                BackColor = Color.White,
-                AutoScroll = true
-            };
+            // Koltuklar ortadaki panelde durur, salon alanı pencereyle büyür.
+            pnlHarita = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, AutoScroll = true };
+            pnlKoltuklar = new Panel { BackColor = Color.White };
+            pnlHarita.Controls.Add(pnlKoltuklar);
+            OrtadaTut(pnlHarita, pnlKoltuklar);
 
             var pnlSag = new Panel { Dock = DockStyle.Right, Width = 320, BackColor = Color.White };
 
@@ -478,14 +478,13 @@ namespace AkilliSinemaBiletSistemi
 
             picPoster = new PictureBox
             {
-                Location = new Point(20, 180),
-                Size = new Size(120, 170),
+                Location = new Point(20, 250),
+                Size = new Size(280, 300),
                 SizeMode = PictureBoxSizeMode.Zoom,
-                BorderStyle = BorderStyle.FixedSingle,
-                BackColor = Zemin
+                BackColor = Color.White
             };
 
-            var btnOdemeyeGec = BirincilButon("Ödemeye Geç", new Point(20, 370), new Size(280, 44));
+            var btnOdemeyeGec = BirincilButon("Ödemeye Geç", new Point(20, 184), new Size(280, 44));
             btnOdemeyeGec.Click += (s, e) => OdemeEkraninaGec();
 
             pnlSag.Controls.AddRange(new Control[]
@@ -493,15 +492,20 @@ namespace AkilliSinemaBiletSistemi
                 lblSahipBaslik, lblBiletSahibi, lblOzet, picPoster, btnOdemeyeGec
             });
 
-            var btnGeri = IkincilButon("Geri", new Point(0, 500), new Size(120, 40));
+            var pnlAlt = new Panel { Dock = DockStyle.Bottom, Height = 60 };
+            var btnGeri = IkincilButon("Geri", new Point(0, 16), new Size(120, 40));
             btnGeri.Click += (s, e) => SecimEkranina();
+            pnlAlt.Controls.AddRange(new Control[] { btnGeri, LejantOlustur() });
 
-            pnlKoltuk.Controls.AddRange(new Control[] { lblBaslik, pnlHarita, btnGeri, LejantOlustur(), pnlSag });
+            var pnlSol = new Panel { Dock = DockStyle.Fill, Padding = new Padding(0, 0, 20, 0) };
+            pnlSol.Controls.AddRange(new Control[] { pnlHarita, pnlAlt, pnlBaslik });
+
+            pnlKoltuk.Controls.AddRange(new Control[] { pnlSol, pnlSag });
         }
 
         private Panel LejantOlustur()
         {
-            var pnl = new Panel { Location = new Point(140, 500), Size = new Size(420, 40), BackColor = Zemin };
+            var pnl = new Panel { Location = new Point(140, 16), Size = new Size(420, 40), BackColor = Zemin };
 
             int x = 0;
             foreach (var (renk, metin) in new[] { (BosKoltuk, "Boş"), (SeciliKoltuk, "Seçili"), (DoluKoltuk, "Dolu") })
@@ -566,7 +570,7 @@ namespace AkilliSinemaBiletSistemi
 
         private void HaritayiYukle()
         {
-            pnlHarita.Controls.Clear();
+            pnlKoltuklar.Controls.Clear();
             _koltukButonlari.Clear();
 
             try
@@ -591,7 +595,9 @@ namespace AkilliSinemaBiletSistemi
                 perde.Appearance.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
                 perde.Appearance.BackColor = Color.FromArgb(226, 232, 240);
                 perde.Appearance.Options.UseBackColor = true;
-                pnlHarita.Controls.Add(perde);
+                pnlKoltuklar.Controls.Add(perde);
+                pnlKoltuklar.Size = new Size(genislik,
+                    40 + (koltuklar.Max(k => k.Satir[0]) - 'A' + 1) * (KoltukBoyutu + KoltukAralik));
 
                 foreach (var k in koltuklar)
                 {
@@ -615,7 +621,7 @@ namespace AkilliSinemaBiletSistemi
                         btn.Click += KoltukTiklandi;
 
                     _koltukButonlari[k.KoltukId] = btn;
-                    pnlHarita.Controls.Add(btn);
+                    pnlKoltuklar.Controls.Add(btn);
                 }
             }
             catch (Exception ex)
@@ -666,7 +672,7 @@ namespace AkilliSinemaBiletSistemi
         {
             _secili.Clear();
             _koltukButonlari.Clear();
-            pnlHarita.Controls.Clear();
+            pnlKoltuklar.Controls.Clear();
             EkraniGoster(pnlSecim);
         }
 
@@ -712,19 +718,22 @@ namespace AkilliSinemaBiletSistemi
 
         private void SonucEkraniniKur()
         {
-            var lblSonucBaslik = new LabelControl { Text = "Satın alma tamamlandı", Location = new Point(0, 0) };
+            var lblSonucBaslik = new LabelControl { Text = "Satın alma tamamlandı", Location = new Point(30, 26) };
             lblSonucBaslik.Appearance.Font = new Font("Segoe UI", 14F, FontStyle.Bold);
 
-            lblSonuc = new LabelControl { Location = new Point(0, 50) };
+            lblSonuc = new LabelControl { Location = new Point(30, 72) };
             lblSonuc.Appearance.Font = new Font("Segoe UI", 11F);
 
-            var btnYeni = BirincilButon("Yeni bilet al", new Point(0, 240), new Size(200, 44));
+            var btnYeni = BirincilButon("Yeni bilet al", new Point(30, 260), new Size(200, 44));
             btnYeni.Click += (s, e) => SecimEkranina();
 
-            var btnBiletlerim = IkincilButon("Biletlerimi göster", new Point(220, 240), new Size(200, 44));
+            var btnBiletlerim = IkincilButon("Biletlerimi göster", new Point(250, 260), new Size(200, 44));
             btnBiletlerim.Click += (s, e) => BiletlerimiAc();
 
-            pnlSonuc.Controls.AddRange(new Control[] { lblSonucBaslik, lblSonuc, btnYeni, btnBiletlerim });
+            var pnlKart = new Panel { Size = new Size(620, 340), BackColor = Color.White };
+            pnlKart.Controls.AddRange(new Control[] { lblSonucBaslik, lblSonuc, btnYeni, btnBiletlerim });
+            pnlSonuc.Controls.Add(pnlKart);
+            OrtadaTut(pnlSonuc, pnlKart);
         }
 
         // ---------- Ortak yardımcılar ----------
@@ -740,61 +749,6 @@ namespace AkilliSinemaBiletSistemi
                 }
                 EtiketleriDuzenle(c);
             }
-        }
-
-        private void ChipleriOlustur<T>(FlowLayoutPanel panel, IEnumerable<T> ogeler,
-                                        Func<T, string> metin, Action<T> secildi)
-        {
-            panel.Controls.Clear();
-            SimpleButton ilk = null;
-
-            foreach (var oge in ogeler)
-            {
-                var chip = ChipButonu(metin(oge));
-                chip.Click += (s, e) =>
-                {
-                    foreach (SimpleButton diger in panel.Controls)
-                        ChipStilUygula(diger, diger == chip);
-                    secildi(oge);
-                };
-
-                panel.Controls.Add(chip);
-                ilk = ilk ?? chip;
-            }
-
-            ilk?.PerformClick();
-        }
-
-        private static SimpleButton ChipButonu(string metin)
-        {
-            var btn = new SimpleButton
-            {
-                Text = metin,
-                Size = new Size(TextRenderer.MeasureText(metin, new Font("Segoe UI", 9.5F)).Width + 28, 30),
-                Margin = new Padding(0, 0, 8, 0)
-            };
-            ChipStilUygula(btn, false);
-            return btn;
-        }
-
-        private static void ChipStilUygula(SimpleButton btn, bool secili)
-        {
-            btn.Appearance.BackColor = secili ? Vurgu : Color.White;
-            btn.Appearance.ForeColor = secili ? Color.White : Koyu;
-            btn.Appearance.Options.UseBackColor = true;
-            btn.Appearance.Options.UseForeColor = true;
-        }
-
-        private static FlowLayoutPanel ChipAlani(Point konum)
-        {
-            return new FlowLayoutPanel
-            {
-                Location = konum,
-                Size = new Size(960, 38),
-                AutoScroll = true,
-                WrapContents = false,
-                BackColor = Color.White
-            };
         }
     }
 }

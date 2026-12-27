@@ -107,7 +107,7 @@ namespace AkilliSinemaBiletSistemi.Ekranlar
                 Location = new Point(0, 50),
                 Size = new Size(460, 380),
                 BackColor = Color.White,
-                BorderStyle = BorderStyle.FixedSingle
+                BorderStyle = BorderStyle.None
             };
 
             var lblKartBaslik = new LabelControl { Text = "Kart Bilgileri (simülasyon)", Location = new Point(20, 16) };
@@ -164,10 +164,14 @@ namespace AkilliSinemaBiletSistemi.Ekranlar
             var btnOde = BirincilButon("Öde", new Point(490, 460), new Size(200, 44));
             btnOde.Click += (s, e) => OdemeYapTiklandi();
 
-            Controls.AddRange(new Control[]
+            var pnlOrta = new Panel { Size = new Size(690, 510) };
+            pnlOrta.Controls.AddRange(new Control[]
             {
                 lblOdemeBaslik, pnlKart, lblOdemeOzet, btnOdemeGeri, btnOde
             });
+
+            Controls.Add(pnlOrta);
+            OrtadaTut(this, pnlOrta);
         }
 
         private void KartHatasiGoster(string mesaj)

@@ -46,7 +46,7 @@ namespace AkilliSinemaBiletSistemi.Ekranlar
             grvFilmler.OptionsFind.AlwaysVisible = true;
             grvFilmler.OptionsFind.ShowFindButton = false;
             grvFilmler.OptionsFind.FindNullPrompt = "Film ara...";
-            BaslikStiliUygula(grvFilmler);
+            TabloStiliUygula(grvFilmler);
             grvFilmler.FocusedRowChanged += (s, e) => FormuDoldur(grvFilmler.GetFocusedRow() as Film);
             grvFilmler.RowClick += (s, e) => FormuDoldur(grvFilmler.GetRow(e.RowHandle) as Film);
 

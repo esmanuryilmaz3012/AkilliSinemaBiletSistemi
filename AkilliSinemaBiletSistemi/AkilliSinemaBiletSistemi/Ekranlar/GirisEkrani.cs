@@ -76,7 +76,7 @@ namespace AkilliSinemaBiletSistemi.Ekranlar
             });
 
             Controls.Add(pnlKart);
-            Resize += (s, e) => KartiOrtala();
+            OrtadaTut(this, pnlKart);
         }
 
         private static Panel Bolum(int yukseklik)
@@ -115,12 +115,6 @@ namespace AkilliSinemaBiletSistemi.Ekranlar
 
             pnlAdSoyad.Visible = pnlTekrar.Visible = kayit;
             pnlKart.Height = 350 + (kayit ? pnlAdSoyad.Height + pnlTekrar.Height : 0);
-            KartiOrtala();
-        }
-
-        private void KartiOrtala()
-        {
-            pnlKart.Location = new Point((Width - pnlKart.Width) / 2, Math.Max(0, (Height - pnlKart.Height) / 3));
         }
 
         private void Gonder()

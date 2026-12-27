@@ -85,7 +85,7 @@ namespace AkilliSinemaBiletSistemi.Ekranlar
             pnlBaslik.Controls.AddRange(new Control[] { ikon, lblBaslik, lblSinema, btnKapat });
 
             var pnlYaz = new Panel { Dock = DockStyle.Bottom, Height = 56, BackColor = Color.White };
-            txtMesaj = GirisOlustur(new Point(Kenar, 16), 250);
+            txtMesaj = GirisOlustur(new Point(Kenar, 11), 250);
             txtMesaj.Properties.MaxLength = 300;
             txtMesaj.Properties.NullValuePrompt = "Nasıl bir film istersin?";
             txtMesaj.KeyDown += async (s, e) =>

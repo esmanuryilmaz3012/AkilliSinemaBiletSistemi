@@ -45,7 +45,7 @@ namespace AkilliSinemaBiletSistemi.Ekranlar
             grvBiletler.OptionsView.EnableAppearanceEvenRow = true;
             grvBiletler.Appearance.EvenRow.BackColor = Color.FromArgb(248, 250, 252);
             grvBiletler.Appearance.EvenRow.Options.UseBackColor = true;
-            BaslikStiliUygula(grvBiletler);
+            TabloStiliUygula(grvBiletler);
 
             var pnlBaslik = new Panel { Dock = DockStyle.Top, Height = 80, BackColor = Color.White };
             var lblBaslik = new LabelControl { Text = "Biletlerim", Location = new Point(16, 14) };
