@@ -8,6 +8,10 @@ Seans arama, koltuk seçimi, bilet satışı ve film yönetimi sunan, yapay zeka
 | **Yapay zeka asistanı** | **Film yönetimi** |
 | ![Yapay zeka asistanı](docs/sohbet.png) | ![Film yönetimi](docs/film-yonetimi.png) |
 
+Projenin ayrıntılı anlatımı: [Dönem projesi raporu (PDF)](docs/Rapor.pdf)
+
+Uygulamanın 2 dakikalık tanıtımı: [Demo videosu](docs/Demo.mp4)
+
 ## Özellikler
 
 - Şehir, sinema, tarih, tür ve salona göre seans arama
