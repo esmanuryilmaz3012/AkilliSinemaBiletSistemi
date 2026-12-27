@@ -2,7 +2,6 @@ using DevExpress.LookAndFeel;
 using DevExpress.Utils;
 using DevExpress.XtraEditors;
 using DevExpress.XtraEditors.Controls;
-using DevExpress.XtraEditors.DXErrorProvider;
 using DevExpress.XtraGrid;
 using DevExpress.XtraGrid.Views.Grid;
 using SinemaCekirdek.Istisnalar;
@@ -33,7 +32,7 @@ namespace AkilliSinemaBiletSistemi
         private readonly SeansRepository _seansRepo;
         private readonly BiletRepository _biletRepo;
         private readonly FilmRepository _filmRepo;
-        private readonly DXErrorProvider _hata = new DXErrorProvider();
+        private readonly KullaniciRepository _kullaniciRepo;
 
         private readonly HashSet<int> _secili = new HashSet<int>();
         private readonly Dictionary<int, SimpleButton> _koltukButonlari = new Dictionary<int, SimpleButton>();
@@ -43,19 +42,21 @@ namespace AkilliSinemaBiletSistemi
         private List<SeansKaydi> _tumSeanslar = new List<SeansKaydi>();
         private string _secilenTur;
         private string _secilenSalon;
-        private string _sonEposta = string.Empty;
+        private Kullanici _kullanici;      // giriş yapılmadıysa null
+        private Action _girisSonrasi;      // giriş tamamlanınca kalınan yerden devam etmek için
 
         private Panel pnlUst, pnlIcerik, pnlSecim, pnlKoltuk, pnlSonuc, pnlHarita;
         private FlowLayoutPanel pnlSehirChip, pnlSinemaChip, pnlTurChip, pnlSalonChip;
         private GridControl grdSeanslar;
         private GridView grvSeanslar;
-        private LabelControl lblBaslik, lblOzet, lblSonuc;
+        private LabelControl lblAltBaslik, lblBaslik, lblBiletSahibi, lblOzet, lblSonuc;
+        private SimpleButton btnFilmler, btnGiris;
         private DateEdit dtTarih;
-        private TextEdit txtAd, txtSoyad, txtEposta;
         private PictureBox picPoster;
         private BiletlerimEkrani ekrBiletlerim;
         private OdemeEkrani ekrOdeme;
         private FilmYonetimEkrani ekrFilmler;
+        private GirisEkrani ekrGiris;
         private SohbetPaneli pnlSohbet;
 
         public AkilliSinemaBiletSistemi()
@@ -68,6 +69,7 @@ namespace AkilliSinemaBiletSistemi
             _seansRepo = new SeansRepository(veritabani);
             _biletRepo = new BiletRepository(veritabani);
             _filmRepo = new FilmRepository(veritabani);
+            _kullaniciRepo = new KullaniciRepository(veritabani);
 
             ArayuzuOlustur();
         }
@@ -102,18 +104,27 @@ namespace AkilliSinemaBiletSistemi
             lblUst.Appearance.ForeColor = Color.White;
             lblUst.Appearance.Options.UseForeColor = true;
 
-            var lblAltBaslik = new LabelControl { Text = "Seans seç, koltuğunu belirle, biletini al", Location = new Point(26, 44) };
+            lblAltBaslik = new LabelControl { Location = new Point(26, 44) };
             lblAltBaslik.Appearance.ForeColor = Color.FromArgb(203, 213, 225);
             lblAltBaslik.Appearance.Options.UseForeColor = true;
 
-            var btnSeanslar = IkincilButon("Seanslar", new Point(420, 19), new Size(100, 32));
+            var btnSeanslar = IkincilButon("Seanslar", new Point(320, 19), new Size(100, 32));
             btnSeanslar.Click += (s, e) => EkraniGoster(pnlSecim);
 
-            var btnBiletlerim = IkincilButon("Biletlerim", new Point(530, 19), new Size(100, 32));
+            var btnBiletlerim = IkincilButon("Biletlerim", new Point(430, 19), new Size(100, 32));
             btnBiletlerim.Click += (s, e) => BiletlerimiAc();
 
-            var btnFilmler = IkincilButon("Film Yönetimi", new Point(640, 19), new Size(120, 32));
-            btnFilmler.Click += (s, e) => EkraniGoster(ekrFilmler);
+            btnGiris = IkincilButon("", new Point(540, 19), new Size(100, 32));
+            btnGiris.Click += (s, e) =>
+            {
+                if (_kullanici == null)
+                    GirisIste(null);
+                else
+                    CikisYap();
+            };
+
+            btnFilmler = IkincilButon("Film Yönetimi", new Point(650, 19), new Size(120, 32));
+            btnFilmler.Click += (s, e) => FilmYonetiminiAc();
 
             var lblTarih = new LabelControl
             {
@@ -141,7 +152,7 @@ namespace AkilliSinemaBiletSistemi
 
             pnlUst.Controls.Add(lblTarih);
             pnlUst.Controls.Add(dtTarih);
-            pnlUst.Controls.AddRange(new Control[] { lblUst, lblAltBaslik, btnSeanslar, btnBiletlerim, btnFilmler });
+            pnlUst.Controls.AddRange(new Control[] { lblUst, lblAltBaslik, btnSeanslar, btnBiletlerim, btnGiris, btnFilmler });
 
             // İçerik ekranları
             pnlIcerik = new Panel { Dock = DockStyle.Fill, Padding = new Padding(20) };
@@ -158,17 +169,21 @@ namespace AkilliSinemaBiletSistemi
             ekrFilmler = new FilmYonetimEkrani(_filmRepo);
             ekrFilmler.FilmlerDegisti += (s, e) => _filmlerDegisti = true;
 
+            ekrGiris = new GirisEkrani(_kullaniciRepo);
+            ekrGiris.GirisYapildi += (s, e) => GirisTamamlandi(e.Kullanici);
+
             SecimEkraniniKur();
             KoltukEkraniniKur();
             SonucEkraniniKur();
             
-            pnlIcerik.Controls.AddRange(new Control[] { ekrFilmler, ekrBiletlerim, pnlSonuc, ekrOdeme, pnlKoltuk, pnlSecim });
+            pnlIcerik.Controls.AddRange(new Control[] { ekrGiris, ekrFilmler, ekrBiletlerim, pnlSonuc, ekrOdeme, pnlKoltuk, pnlSecim });
 
             Controls.Add(pnlIcerik);
             Controls.Add(pnlUst);
       
             EtiketleriDuzenle(this);
             SohbetiKur();
+            KullaniciyiAyarla(null);
             EkraniGoster(pnlSecim);
         }
 
@@ -210,8 +225,59 @@ namespace AkilliSinemaBiletSistemi
 
         private void BiletlerimiAc()
         {
-            ekrBiletlerim.EpostaAyarla(_sonEposta);
-            EkraniGoster(ekrBiletlerim);
+            if (_kullanici == null)
+                GirisIste(BiletlerimiAc);
+            else
+                EkraniGoster(ekrBiletlerim);
+        }
+
+        // Butonun gizli olması yetmez, yetki ekran açılırken de kontrol edilir.
+        private void FilmYonetiminiAc()
+        {
+            if (_kullanici != null && _kullanici.YoneticiMi)
+                EkraniGoster(ekrFilmler);
+        }
+
+        // ---------- Giriş ve çıkış ----------
+
+        private void GirisIste(Action girisSonrasi)
+        {
+            _girisSonrasi = girisSonrasi;
+            EkraniGoster(ekrGiris);
+        }
+
+        private void GirisTamamlandi(Kullanici kullanici)
+        {
+            KullaniciyiAyarla(kullanici);
+
+            if (_girisSonrasi != null)
+                _girisSonrasi();
+            else if (kullanici.YoneticiMi)
+                FilmYonetiminiAc();
+            else
+                EkraniGoster(pnlSecim);
+        }
+
+        private void CikisYap()
+        {
+            KullaniciyiAyarla(null);
+            SecimEkranina();
+        }
+
+        // Giriş durumuna göre üst menüyü ve ekranları günceller.
+        private void KullaniciyiAyarla(Kullanici kullanici)
+        {
+            _kullanici = kullanici;
+            ekrBiletlerim.KullaniciAyarla(kullanici);
+
+            btnFilmler.Visible = kullanici != null && kullanici.YoneticiMi;
+            btnGiris.Text = kullanici == null ? "Giriş yap" : "Çıkış yap";
+            lblAltBaslik.Text = kullanici == null
+                ? "Seans seç, koltuğunu belirle, biletini al"
+                : "Hoş geldin, " + kullanici.Ad;
+            lblBiletSahibi.Text = kullanici == null
+                ? "Ödemeye geçerken giriş yapman istenecek."
+                : kullanici.AdSoyad + "\n" + kullanici.Eposta;
         }
 
         // ---------- 1. Seans seçimi ----------
@@ -403,33 +469,28 @@ namespace AkilliSinemaBiletSistemi
 
             var pnlSag = new Panel { Dock = DockStyle.Right, Width = 320, BackColor = Color.White };
 
-            var lblAd = new LabelControl { Text = "Ad", Location = new Point(20, 20) };
-            txtAd = GirisOlustur(new Point(20, 42), 280);
+            var lblSahipBaslik = new LabelControl { Text = "Bilet sahibi", Location = new Point(20, 20) };
+            lblSahipBaslik.Appearance.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
+            lblBiletSahibi = new LabelControl { Location = new Point(20, 46) };
 
-            var lblSoyad = new LabelControl { Text = "Soyad", Location = new Point(20, 90) };
-            txtSoyad = GirisOlustur(new Point(20, 112), 280);
-
-            var lblEposta = new LabelControl { Text = "E-posta", Location = new Point(20, 160) };
-            txtEposta = GirisOlustur(new Point(20, 182), 280);
-
-            lblOzet = new LabelControl { Location = new Point(20, 228) };
+            lblOzet = new LabelControl { Location = new Point(20, 108) };
             lblOzet.Appearance.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
 
             picPoster = new PictureBox
             {
-                Location = new Point(20, 300),
+                Location = new Point(20, 180),
                 Size = new Size(120, 170),
                 SizeMode = PictureBoxSizeMode.Zoom,
                 BorderStyle = BorderStyle.FixedSingle,
                 BackColor = Zemin
             };
 
-            var btnOdemeyeGec = BirincilButon("Ödemeye Geç", new Point(20, 490), new Size(280, 44));
+            var btnOdemeyeGec = BirincilButon("Ödemeye Geç", new Point(20, 370), new Size(280, 44));
             btnOdemeyeGec.Click += (s, e) => OdemeEkraninaGec();
 
             pnlSag.Controls.AddRange(new Control[]
             {
-                lblAd, txtAd, lblSoyad, txtSoyad, lblEposta, txtEposta, lblOzet, picPoster, btnOdemeyeGec
+                lblSahipBaslik, lblBiletSahibi, lblOzet, picPoster, btnOdemeyeGec
             });
 
             var btnGeri = IkincilButon("Geri", new Point(0, 500), new Size(120, 40));
@@ -613,38 +674,20 @@ namespace AkilliSinemaBiletSistemi
 
         private void OdemeEkraninaGec()
         {
-            _hata.ClearErrors();
-
             if (_secili.Count == 0)
             {
                 XtraMessageBox.Show("En az bir koltuk seçmelisiniz.");
                 return;
             }
 
-            bool gecerli = true;
-
-            if (txtAd.Text.Trim().Length == 0)
+            // Giriş yapılınca seçilen koltuklar kaybolmadan ödemeye devam edilir.
+            if (_kullanici == null)
             {
-                _hata.SetError(txtAd, "Ad boş bırakılamaz.");
-                gecerli = false;
-            }
-
-            if (txtSoyad.Text.Trim().Length == 0)
-            {
-                _hata.SetError(txtSoyad, "Soyad boş bırakılamaz.");
-                gecerli = false;
-            }
-
-            if (!txtEposta.Text.Contains("@"))
-            {
-                _hata.SetError(txtEposta, "Geçerli bir e-posta adresi girin.");
-                gecerli = false;
-            }
-
-            if (!gecerli)
+                GirisIste(OdemeEkraninaGec);
                 return;
+            }
 
-            ekrOdeme.SiparisAyarla(new Siparis(_secilenSeans, _secili, txtAd.Text, txtSoyad.Text, txtEposta.Text));
+            ekrOdeme.SiparisAyarla(new Siparis(_secilenSeans, _secili, _kullanici));
             EkraniGoster(ekrOdeme);
         }
 
@@ -658,12 +701,10 @@ namespace AkilliSinemaBiletSistemi
 
         private void OdemeTamamlandi(OdemeTamamlandiEventArgs e)
         {
-            _sonEposta = e.Eposta;
             lblSonuc.Text =
                 $"Ödeme alındı.\nİşlem no: {e.IslemNo}\nKart: {e.MaskeliKart}\n\n" +
                 "Biletleriniz hazır. Tüm biletlerinizi \"Biletlerim\" bölümünden görebilirsiniz.";
 
-            txtAd.Text = txtSoyad.Text = txtEposta.Text = string.Empty;
             EkraniGoster(pnlSonuc);
         }
 

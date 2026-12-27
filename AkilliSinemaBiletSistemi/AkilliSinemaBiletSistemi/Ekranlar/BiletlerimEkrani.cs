@@ -2,6 +2,7 @@
 using DevExpress.XtraEditors;
 using DevExpress.XtraGrid;
 using DevExpress.XtraGrid.Views.Grid;
+using SinemaCekirdek.Modeller;
 using SinemaCekirdek.Veritabani;
 using static AkilliSinemaBiletSistemi.Arayuz.Tema;
 
@@ -12,7 +13,8 @@ namespace AkilliSinemaBiletSistemi.Ekranlar
         private readonly BiletRepository _biletRepo;
         private GridControl grdBiletler;
         private GridView grvBiletler;
-        private TextEdit txtAramaEposta;
+        private LabelControl lblDurum;
+        private Kullanici _kullanici;
 
         public BiletlerimEkrani(BiletRepository biletRepo)
         {
@@ -20,14 +22,16 @@ namespace AkilliSinemaBiletSistemi.Ekranlar
             ArayuzuKur();
         }
 
-        public void EpostaAyarla(string eposta)
+        // Giriş yapılınca kullanıcı, çıkış yapılınca null verilir.
+        public void KullaniciAyarla(Kullanici kullanici)
         {
-            txtAramaEposta.Text = eposta;
+            _kullanici = kullanici;
+            grdBiletler.DataSource = null;
         }
 
         public override void EkranAcildi()
         {
-            if (txtAramaEposta.Text.Trim().Length > 0)
+            if (_kullanici != null)
                 BiletleriYukle();
         }
 
@@ -43,38 +47,25 @@ namespace AkilliSinemaBiletSistemi.Ekranlar
             grvBiletler.Appearance.EvenRow.Options.UseBackColor = true;
             BaslikStiliUygula(grvBiletler);
 
-            var pnlArama = new Panel { Dock = DockStyle.Top, Height = 80, BackColor = Color.White };
-            var lblArama = new LabelControl { Text = "Biletlerinizi görmek için e-posta adresinizi girin", Location = new Point(16, 12) };
-            txtAramaEposta = GirisOlustur(new Point(16, 36), 320);
-
-            var btnAra = BirincilButon("Biletlerimi Göster", new Point(350, 32), new Size(200, 34));
-            btnAra.Click += (s, e) => BiletleriYukle();
-
-            pnlArama.Controls.AddRange(new Control[] { lblArama, txtAramaEposta, btnAra });
+            var pnlBaslik = new Panel { Dock = DockStyle.Top, Height = 80, BackColor = Color.White };
+            var lblBaslik = new LabelControl { Text = "Biletlerim", Location = new Point(16, 14) };
+            lblBaslik.Appearance.Font = new Font("Segoe UI", 14F, FontStyle.Bold);
+            lblDurum = new LabelControl { Location = new Point(16, 48) };
+            pnlBaslik.Controls.AddRange(new Control[] { lblBaslik, lblDurum });
 
             Controls.Add(grdBiletler);
-            Controls.Add(pnlArama);
+            Controls.Add(pnlBaslik);
         }
 
         private void BiletleriYukle()
         {
-            string eposta = txtAramaEposta.Text.Trim();
-            if (!eposta.Contains("@"))
-            {
-                XtraMessageBox.Show("Geçerli bir e-posta adresi girin.");
-                return;
-            }
-
             try
             {
-                var liste = _biletRepo.BiletleriGetir(eposta);
+                var liste = _biletRepo.BiletleriGetir(_kullanici.MusteriId);
                 grdBiletler.DataSource = liste;
-
-                if (liste.Count == 0)
-                {
-                    XtraMessageBox.Show("Bu e-postaya ait bilet bulunamadı.");
-                    return;
-                }
+                lblDurum.Text = liste.Count == 0
+                    ? $"{_kullanici.AdSoyad}, henüz biletin yok."
+                    : $"{_kullanici.AdSoyad} adına {liste.Count} bilet var.";
 
                 BiletGridiniAyarla();
             }

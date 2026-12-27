@@ -14,8 +14,7 @@ namespace SinemaCekirdek.Veritabani
             _veritabani = veritabani;
         }
 
-        public void SatinAl(int seansId, List<int> koltukIds,
-                            string ad, string soyad, string eposta)
+        public void SatinAl(int seansId, List<int> koltukIds, int musteriId)
         {
             using var baglanti = _veritabani.BaglantiOlustur();
             baglanti.Open();
@@ -23,8 +22,6 @@ namespace SinemaCekirdek.Veritabani
             using var islem = baglanti.BeginTransaction();
             try
             {
-                int musteriId = MusteriIdAl(baglanti, islem, ad, soyad, eposta);
-
                 foreach (int koltukId in koltukIds)
                 {
                     using var komut = new SqlCommand(
@@ -51,28 +48,7 @@ namespace SinemaCekirdek.Veritabani
             }
         }
 
-        private static int MusteriIdAl(SqlConnection baglanti, SqlTransaction islem,
-                                       string ad, string soyad, string eposta)
-        {
-            using (var bul = new SqlCommand(
-                "SELECT MusteriId FROM Musteriler WHERE Eposta = @eposta", baglanti, islem))
-            {
-                bul.Parameters.AddWithValue("@eposta", eposta);
-                object sonuc = bul.ExecuteScalar();
-                if (sonuc != null)
-                    return (int)sonuc;
-            }
-
-            using var ekle = new SqlCommand(
-                "INSERT INTO Musteriler (Ad, Soyad, Eposta) " +
-                "OUTPUT INSERTED.MusteriId VALUES (@ad, @soyad, @eposta)", baglanti, islem);
-            ekle.Parameters.AddWithValue("@ad", ad);
-            ekle.Parameters.AddWithValue("@soyad", soyad);
-            ekle.Parameters.AddWithValue("@eposta", eposta);
-            return (int)ekle.ExecuteScalar();
-        }
-
-        public List<BiletKaydi> BiletleriGetir(string eposta)
+        public List<BiletKaydi> BiletleriGetir(int musteriId)
         {
             var liste = new List<BiletKaydi>();
 
@@ -83,14 +59,13 @@ namespace SinemaCekirdek.Veritabani
         SELECT b.BiletId, f.Ad, sa.Ad, s.BaslangicZamani,
                k.Satir + CAST(k.Numara AS VARCHAR(3)), s.Fiyat, b.SatisZamani
         FROM Biletler b
-        JOIN Musteriler m ON m.MusteriId = b.MusteriId
         JOIN Seanslar s   ON s.SeansId   = b.SeansId
         JOIN Filmler f    ON f.FilmId    = s.FilmId
         JOIN Salonlar sa  ON sa.SalonId  = s.SalonId
         JOIN Koltuklar k  ON k.KoltukId  = b.KoltukId
-        WHERE m.Eposta = @eposta
+        WHERE b.MusteriId = @musteri
         ORDER BY s.BaslangicZamani, k.Satir, k.Numara", baglanti);
-            komut.Parameters.AddWithValue("@eposta", eposta);
+            komut.Parameters.AddWithValue("@musteri", musteriId);
 
             using var okuyucu = komut.ExecuteReader();
             while (okuyucu.Read())

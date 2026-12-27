@@ -48,10 +48,12 @@ CREATE TABLE Seanslar (
 );
 
 CREATE TABLE Musteriler (
-    MusteriId INT IDENTITY(1,1) PRIMARY KEY,
-    Ad        NVARCHAR(50)  NOT NULL,
-    Soyad     NVARCHAR(50)  NOT NULL,
-    Eposta    NVARCHAR(150) NOT NULL UNIQUE
+    MusteriId  INT IDENTITY(1,1) PRIMARY KEY,
+    Ad         NVARCHAR(50)  NOT NULL,
+    Soyad      NVARCHAR(50)  NOT NULL,
+    Eposta     NVARCHAR(150) NOT NULL UNIQUE,
+    SifreHash  NVARCHAR(200) NULL,  -- şifrenin kendisi değil, geri döndürülemeyen özeti
+    YoneticiMi BIT           NOT NULL DEFAULT 0
 );
 
 CREATE TABLE Biletler (

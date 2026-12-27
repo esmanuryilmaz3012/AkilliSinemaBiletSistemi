@@ -77,8 +77,7 @@ namespace AkilliSinemaBiletSistemi.Ekranlar
 
             try
             {
-                _biletRepo.SatinAl(_siparis.Seans.SeansId, _siparis.KoltukIds,
-                                   _siparis.Ad, _siparis.Soyad, _siparis.Eposta);
+                _biletRepo.SatinAl(_siparis.Seans.SeansId, _siparis.KoltukIds, _siparis.Alici.MusteriId);
             }
             catch (KoltukDoluException ex)
             {
@@ -95,8 +94,7 @@ namespace AkilliSinemaBiletSistemi.Ekranlar
             }
 
             KartiTemizle();
-            OdemeTamamlandi?.Invoke(this,
-                new OdemeTamamlandiEventArgs(sonuc.IslemNo, bilgi.MaskeliNo, _siparis.Eposta));
+            OdemeTamamlandi?.Invoke(this, new OdemeTamamlandiEventArgs(sonuc.IslemNo, bilgi.MaskeliNo));
         }
 
         private void ArayuzuKur()
