@@ -18,7 +18,7 @@ Uygulamanın 2 dakikalık tanıtımı: [Demo videosu](docs/Demo.mp4)
 - Salon haritasından koltuk seçme (aynı koltuk iki kez satılamaz)
 - E-posta ve şifreyle kayıt ve giriş
 - Simülasyon ödeme (gerçek para çekilmez, kart bilgisi kaydedilmez)
-- Kullanıcının biletlerini listeleyen Biletlerim ekranı
+- Kullanıcının biletlerini listeleyen ve PDF olarak kaydeden Biletlerim ekranı
 - Yalnızca yöneticiye açık film ekleme, güncelleme ve silme
 - Günlük dille yazılan isteğe göre gerçek seanslardan öneri yapan yapay zeka asistanı
 
